@@ -1,0 +1,3962 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reconocimiento Biométrico de Iris con Deep Learning</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #ffffff;
+      --ink: #0f172a;
+      --ink-body: #1e293b;
+      --ink-soft: #475569;
+      --blue: #0284c7;
+      --blue-deep: #0369a1;
+      --orange: #f97316;
+      --orange-deep: #ea580c;
+      --teal: #0d9488;
+      --amber: #d97706;
+      --line: #e2e8f0;
+      --ui-scale: 1;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      scroll-snap-type: y mandatory;
+      font-size: calc(clamp(14px, min(1.08vw, 1.92vh), 28px) * var(--ui-scale));
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.42;
+      overflow-x: hidden;
+    }
+
+    /* Barra superior discreta: control de escala sin descolocar diapositivas + pantalla completa */
+    .top-bar-controls {
+      position: fixed;
+      top: 14px;
+      right: 18px;
+      z-index: 1200;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .global-fs-btn {
+      appearance: none;
+      border: 1.5px solid #cbd5e1;
+      background: rgba(255, 255, 255, 0.94);
+      color: var(--ink);
+      border-radius: 999px;
+      padding: 0.34rem 0.85rem;
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 800;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+      transition: all 0.18s ease;
+    }
+
+    .global-fs-btn:hover {
+      border-color: var(--blue);
+      color: var(--blue-deep);
+      background: #f0f9ff;
+    }
+
+    .side-nav {
+      position: fixed;
+      right: 16px;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 900;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .nav-arrow {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 1.5px solid #cbd5e1;
+      background: rgba(255, 255, 255, 0.92);
+      color: var(--ink-soft);
+      font-size: 0.72rem;
+      font-weight: 900;
+      line-height: 1;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.16s ease;
+    }
+
+    .nav-arrow:hover {
+      border-color: var(--blue);
+      color: var(--blue-deep);
+      background: #f0f9ff;
+    }
+
+    .nav-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      border: 2px solid var(--blue);
+      background: #ffffff;
+      padding: 0;
+      cursor: pointer;
+      transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .nav-dot.active {
+      background: var(--orange);
+      border-color: var(--orange-deep);
+      transform: scale(1.36);
+    }
+
+    /* Cada diapositiva ocupa exactamente el 100% del viewport y encaja sin desbordes */
+    .slide-wrap {
+      height: 100vh;
+      height: 100dvh;
+      min-height: 100vh;
+      min-height: 100dvh;
+      width: 100%;
+      scroll-snap-align: start;
+      scroll-snap-stop: always;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: clamp(1.2rem, 2.8vh, 2.4rem) clamp(1.6rem, 4vw, 4.2rem);
+      overflow: hidden;
+    }
+
+    .slide-body {
+      width: 100%;
+      max-width: min(92vw, 2360px);
+      height: 100%;
+      max-height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      will-change: opacity, transform;
+    }
+
+    /* PORTADA CON IMAGEN DE IRIS Y ANIMACIÓN */
+    .hero-only {
+      height: 100%;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 1rem 1.5rem;
+      gap: clamp(1.8rem, 4.2vh, 3.4rem);
+    }
+
+    .hero-main-title {
+      margin: 0;
+      font-size: clamp(2.1rem, min(4.1vw, 6.2vh), 5.4rem);
+      font-weight: 900;
+      letter-spacing: -0.03em;
+      line-height: 1.24;
+      color: var(--ink);
+      max-width: 24ch;
+    }
+
+    .hero-iris-only-stage {
+      position: relative;
+      width: min(55vh, 46vw, 760px);
+      aspect-ratio: 1 / 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+    }
+
+    .hero-iris-shadow-wrap {
+      position: relative;
+      z-index: 1;
+      width: 98.1%;
+      height: 98.1%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      filter: drop-shadow(0 16px 34px rgba(15, 23, 42, 0.16));
+      animation: irisBreatheRotate 16s ease-in-out infinite;
+      transform-origin: center center;
+      user-select: none;
+      pointer-events: none;
+    }
+
+    .hero-iris-photo {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+      clip-path: circle(41.9% at 50.08% 50.12%);
+      user-select: none;
+      pointer-events: none;
+    }
+
+    .hero-iris-hud {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    @keyframes irisBreatheRotate {
+      0% {
+        transform: scale(0.985) rotate(-4deg);
+      }
+      50% {
+        transform: scale(1.028) rotate(5deg);
+      }
+      100% {
+        transform: scale(0.985) rotate(-4deg);
+      }
+    }
+
+    .metrics-grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(180px, 1fr));
+      gap: clamp(1rem, 2vw, 2.2rem);
+      margin-bottom: clamp(3.6rem, 7.8vh, 6.4rem);
+    }
+
+    .metric-stat .m-top {
+      font-size: clamp(0.78rem, 0.92vw, 0.95rem);
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      color: var(--ink-soft);
+      text-transform: uppercase;
+    }
+
+    .metric-stat .m-big {
+      font-size: clamp(1.85rem, 2.9vw, 3.1rem);
+      font-weight: 900;
+      line-height: 1.08;
+      margin: 0.2rem 0;
+    }
+
+    .metric-stat .m-cap {
+      font-size: clamp(0.88rem, 1.05vw, 1.15rem);
+      color: var(--ink-body);
+      font-weight: 600;
+    }
+
+    .explain-grid-4 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(300px, 1fr));
+      row-gap: clamp(2.1rem, 4.4vh, 3.8rem);
+      column-gap: clamp(1.4rem, 2.6vw, 2.6rem);
+    }
+
+    .explain-item {
+      padding-left: 1rem;
+      border-left: 4px solid var(--blue);
+    }
+
+    .explain-item.n-orange { border-left-color: var(--orange); }
+    .explain-item.n-teal { border-left-color: var(--teal); }
+    .explain-item.n-amber { border-left-color: var(--amber); }
+
+    .explain-item h3 {
+      margin: 0 0 0.28rem 0;
+      font-size: clamp(1.05rem, 1.32vw, 1.48rem);
+      font-weight: 800;
+      color: var(--ink);
+    }
+
+    .explain-item p {
+      margin: 0;
+      font-size: clamp(0.92rem, 1.12vw, 1.24rem);
+      color: var(--ink-body);
+    }
+
+    h2.sec-title {
+      margin: 0 0 0.35rem 0;
+      font-size: clamp(1.65rem, 2.65vw, 2.85rem);
+      font-weight: 900;
+      letter-spacing: -0.025em;
+      line-height: 1.1;
+      color: var(--ink);
+    }
+
+    p.sec-sub {
+      margin: 0 0 clamp(0.9rem, 1.8vh, 1.4rem) 0;
+      font-size: clamp(0.98rem, 1.24vw, 1.35rem);
+      color: var(--ink-body);
+      max-width: 72ch;
+    }
+
+    .split-layout {
+      display: grid;
+      grid-template-columns: minmax(310px, 0.88fr) minmax(460px, 1.32fr);
+      gap: clamp(1.4rem, 3vw, 3.4rem);
+      align-items: center;
+      width: 100%;
+    }
+
+    /* Ajuste específico para diapositiva 6 (tabla + gráfica con 7 botones) */
+    .split-layout.split-iter {
+      grid-template-columns: minmax(330px, 0.92fr) minmax(480px, 1.28fr);
+      gap: clamp(1.2rem, 2.5vw, 2.8rem);
+    }
+
+    .bullets {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      gap: clamp(0.65rem, 1.2vh, 0.95rem);
+    }
+
+    .bullets li {
+      position: relative;
+      padding-left: 1.25rem;
+      font-size: clamp(0.95rem, 1.16vw, 1.28rem);
+      color: var(--ink-body);
+    }
+
+    .bullets li::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 0.54em;
+      width: 0.5rem;
+      height: 0.5rem;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--orange), var(--blue));
+    }
+
+    .note-line {
+      margin-top: clamp(0.8rem, 1.4vh, 1.15rem);
+      padding-left: 0.9rem;
+      border-left: 4px solid var(--orange);
+      font-size: clamp(0.9rem, 1.08vw, 1.18rem);
+      color: var(--ink-soft);
+    }
+
+    .viz-shell {
+      width: 100%;
+      min-width: 0;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .viz-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.45rem 0.65rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .viz-msg {
+      font-size: clamp(1.08rem, 1.34vw, 1.56rem);
+      font-weight: 800;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .angle-fixed {
+      display: inline-block;
+      min-width: 4.3ch;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink);
+    }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.38rem;
+    }
+
+    .pill-btn {
+      appearance: none;
+      border: 1.6px solid #cbd5e1;
+      background: #ffffff;
+      color: var(--ink);
+      border-radius: 999px;
+      padding: 0.36rem 0.85rem;
+      font-family: inherit;
+      font-size: clamp(0.92rem, 1.12vw, 1.28rem);
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.16s ease;
+    }
+
+    .pill-btn:hover {
+      border-color: var(--blue);
+      color: var(--blue-deep);
+      background: #f0f9ff;
+    }
+
+    .pill-btn.on {
+      background: var(--blue);
+      border-color: var(--blue);
+      color: #ffffff;
+    }
+
+    .pill-btn.orange-on {
+      background: var(--orange);
+      border-color: var(--orange-deep);
+      color: #ffffff;
+    }
+
+    .chart-stage {
+      width: 100%;
+      height: clamp(250px, 42vh, 620px);
+      position: relative;
+      background: #ffffff;
+    }
+
+    #shell-net .chart-stage {
+      height: clamp(275px, 45vh, 660px);
+    }
+
+    /* Altura calibrada en diapositivas densas (6 y 7) para que nunca se salgan de la pantalla */
+    #shell-iter .chart-stage {
+      height: clamp(240px, 39vh, 560px);
+    }
+
+    #shell-epochs .chart-stage {
+      height: clamp(230px, 37vh, 520px);
+    }
+
+    .chart-stage canvas {
+      width: 100% !important;
+      height: 100% !important;
+      display: block;
+    }
+
+    /* Centrado horizontal y vertical exacto mediante anclaje al centro de la pantalla */
+    .viz-shell.is-chart-fs {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 2600;
+      background: #ffffff;
+      width: 100vw;
+      max-width: 100vw;
+      height: 100vh;
+      margin: 0;
+      padding: 2rem 4vw;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.85rem;
+    }
+
+    .viz-shell.is-chart-fs .viz-controls,
+    .viz-shell.is-chart-fs .epoch-legend,
+    .viz-shell.is-chart-fs .slider-row,
+    .viz-shell.is-chart-fs .chart-stage {
+      width: 100%;
+      max-width: min(92vw, 2100px);
+      margin-left: auto;
+      margin-right: auto;
+      flex: 0 0 auto;
+    }
+
+    .viz-shell.is-chart-fs .chart-stage {
+      height: 62vh !important;
+    }
+
+    body.chart-fs-active,
+    body.polar-demo-active,
+    body.ev-modal-active {
+      overflow: hidden !important;
+    }
+
+    html:has(body.polar-demo-active),
+    html:has(body.ev-modal-active),
+    html:has(body.chart-fs-active) {
+      overflow: hidden !important;
+    }
+
+    body.chart-fs-active .side-nav,
+    body.polar-demo-active .side-nav,
+    body.sphere-demo-active .side-nav,
+    body.ev-modal-active .side-nav,
+    body.polar-demo-active .top-bar-controls,
+    body.sphere-demo-active .top-bar-controls,
+    body.ev-modal-active .top-bar-controls {
+      display: none !important;
+    }
+
+    body.chart-fs-active .top-bar-controls {
+      z-index: 2700;
+    }
+
+    .slider-row {
+      margin-top: 0.45rem;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .slider-row input[type="range"] {
+      flex: 1;
+      height: 6px;
+      accent-color: var(--orange);
+      cursor: pointer;
+    }
+
+    .hover-tip {
+      position: fixed;
+      pointer-events: none;
+      z-index: 3200;
+      background: #0f172a;
+      color: #ffffff;
+      padding: 0.75rem 1.1rem;
+      border-radius: 12px;
+      font-size: clamp(1.06rem, 1.26vw, 1.44rem);
+      font-weight: 700;
+      box-shadow: 0 14px 32px rgba(15, 23, 42, 0.28);
+      opacity: 0;
+      transition: opacity 0.12s ease;
+      max-width: 480px;
+      line-height: 1.42;
+    }
+
+    .hover-tip.visible {
+      opacity: 1;
+    }
+
+    .iter-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: clamp(0.84rem, 0.98vw, 1.08rem);
+    }
+
+    .iter-table th {
+      text-align: left;
+      padding: 0.55rem 0.55rem;
+      color: var(--blue-deep);
+      border-bottom: 2.5px solid var(--orange);
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .iter-table td {
+      padding: 0.58rem 0.55rem;
+      border-bottom: 1px solid var(--line);
+      color: var(--ink-body);
+    }
+
+    .iter-table tr.best td {
+      background: #fff7ed;
+      color: var(--ink);
+      font-weight: 800;
+    }
+
+    .slide-wrap[data-s="3"] .slide-body {
+      justify-content: center;
+    }
+
+    .slide-wrap[data-s="3"] .slide-body > h2.sec-title,
+    .slide-wrap[data-s="3"] .slide-body > p.sec-sub {
+      transform: translateY(-3.8vh);
+    }
+
+    .slide-wrap[data-s="3"] .split-layout {
+      grid-template-columns: minmax(420px, 1.42fr) minmax(260px, 0.72fr);
+      align-items: center;
+      gap: clamp(1.6rem, 3.2vw, 3.6rem);
+      margin-top: clamp(0.8rem, 1.8vh, 1.5rem);
+    }
+
+    .slide-wrap[data-s="3"] .slide-body > p.sec-sub {
+      font-size: clamp(1.08rem, 1.34vw, 1.46rem);
+      max-width: 70ch;
+      margin-bottom: clamp(1.25rem, 2.6vh, 2rem);
+    }
+
+    .slide-wrap[data-s="3"] .bullets {
+      gap: clamp(1.1rem, 2.3vh, 1.8rem);
+      max-width: 62ch;
+    }
+
+    .slide-wrap[data-s="3"] .bullets li {
+      font-size: clamp(1.04rem, 1.24vw, 1.38rem);
+      line-height: 1.45;
+    }
+
+    .slide-wrap[data-s="3"] .ev-trigger-row {
+      margin-top: clamp(1.35rem, 2.8vh, 2.2rem);
+      gap: 0.75rem;
+    }
+
+    .slide-wrap[data-s="3"] .ev-img-btn {
+      font-size: clamp(0.98rem, 1.16vw, 1.28rem);
+      padding: 0.44rem 1.05rem;
+    }
+
+    .demo-launch-card {
+      width: 100%;
+      height: auto;
+      min-height: 0;
+      padding: clamp(1.35rem, 2.4vh, 1.9rem) clamp(1.5rem, 2.4vw, 2.1rem);
+      border: 1.5px solid var(--line);
+      border-radius: 16px;
+      background: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 0.95rem;
+    }
+
+    .slide-wrap[data-s="3"] .demo-launch-card .sec-sub {
+      transform: none;
+      max-width: 40ch;
+      font-size: clamp(0.88rem, 1.04vw, 1.15rem);
+      line-height: 1.45;
+      color: var(--ink-soft);
+      margin: 0;
+    }
+
+    .slide-wrap[data-s="3"] .btn-demo-hero {
+      padding: 0.48rem 0.98rem;
+      font-size: clamp(0.84rem, 0.98vw, 1.08rem);
+      box-shadow: 0 6px 16px rgba(2, 132, 199, 0.18);
+    }
+
+    .btn-demo-hero {
+      appearance: none;
+      border: none;
+      background: linear-gradient(135deg, var(--blue), var(--orange));
+      color: #ffffff;
+      border-radius: 999px;
+      padding: 0.68rem 1.4rem;
+      font-family: inherit;
+      font-size: clamp(0.95rem, 1.15vw, 1.22rem);
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 10px 26px rgba(2, 132, 199, 0.24);
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .btn-demo-hero:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 14px 32px rgba(249, 115, 22, 0.28);
+    }
+
+    .polar-demo-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 2500;
+      background: #ffffff;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 1.8rem 4vw;
+      gap: 0.75rem;
+    }
+
+    .polar-demo-overlay.open {
+      display: flex;
+    }
+
+    .polar-demo-overlay .viz-controls,
+    .polar-demo-overlay .slider-row {
+      width: 100%;
+      max-width: min(92vw, 2200px);
+    }
+
+    .polar-demo-overlay .chart-stage {
+      width: 100%;
+      max-width: min(92vw, 2200px);
+      height: 68vh;
+    }
+
+    .epoch-legend {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.6rem 1.35rem;
+      margin-bottom: 0.48rem;
+      font-size: clamp(0.98rem, 1.18vw, 1.36rem);
+      font-weight: 800;
+      color: var(--ink);
+    }
+
+    .epoch-leg-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.38rem;
+    }
+
+    .leg-swatch-solid {
+      width: 20px;
+      height: 4px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+
+    .leg-swatch-dash {
+      width: 20px;
+      height: 0;
+      border-top: 3.5px dashed #0d9488;
+      display: inline-block;
+    }
+
+    /* Sincronización estricta de color entre botones de clases/series y elementos de cada gráfica */
+    .pill-btn.cls-blue {
+      border-color: #0284c7;
+      color: #0284c7;
+      background: #ffffff;
+    }
+    .pill-btn.cls-blue.on {
+      background: #0284c7;
+      border-color: #0369a1;
+      color: #ffffff;
+    }
+
+    .pill-btn.cls-orange {
+      border-color: #f97316;
+      color: #ea580c;
+      background: #ffffff;
+    }
+    .pill-btn.cls-orange.on,
+    .pill-btn.cls-orange.orange-on {
+      background: #f97316;
+      border-color: #ea580c;
+      color: #ffffff;
+    }
+
+    .pill-btn.cls-teal {
+      border-color: #0d9488;
+      color: #0d9488;
+      background: #ffffff;
+    }
+    .pill-btn.cls-teal.on {
+      background: #0d9488;
+      border-color: #0f766e;
+      color: #ffffff;
+    }
+
+    .pill-btn.cls-rose {
+      border-color: #e11d48;
+      color: #e11d48;
+      background: #ffffff;
+    }
+    .pill-btn.cls-rose.on {
+      background: #e11d48;
+      border-color: #be123c;
+      color: #ffffff;
+    }
+
+    .ev-trigger-row {
+      margin-top: 0.7rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .ev-trigger-stack {
+      margin-top: 0.7rem;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.55rem;
+    }
+
+    .sphere-demo-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 2550;
+      background: #ffffff;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 1.15rem 3.5vw;
+      overflow: hidden;
+      cursor: grab;
+    }
+
+    .sphere-demo-overlay.open {
+      display: flex;
+    }
+
+    .sphere-demo-overlay .viz-controls {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      max-width: min(94vw, 2200px);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.4rem 0.6rem;
+      background: transparent;
+      padding: 0.1rem 0;
+    }
+
+    .sphere-demo-overlay .viz-controls .viz-msg {
+      font-size: clamp(0.92rem, 1.08vw, 1.26rem);
+    }
+
+    .sphere-demo-overlay .viz-controls .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.32rem;
+    }
+
+    .sphere-demo-overlay .viz-controls .pill-btn {
+      font-size: clamp(0.76rem, 0.88vw, 1.02rem);
+      padding: 0.28rem 0.64rem;
+    }
+
+    .sphere-demo-overlay .slider-row {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      max-width: min(94vw, 2200px);
+      background: transparent;
+      padding: 0.1rem 0;
+    }
+
+    .sphere-demo-overlay .slider-row .viz-msg {
+      font-size: clamp(0.9rem, 1.06vw, 1.22rem);
+    }
+
+    /* El lienzo 3D va por DELANTE de TODOS los botones, textos y controles (z-index: 60),
+       pero pointer-events: none deja pasar los clics a los botones e inputs de debajo */
+    .sphere-demo-overlay .chart-stage {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      width: 100vw;
+      height: 100vh;
+      max-width: none;
+      background: transparent;
+      pointer-events: none;
+    }
+
+    .sphere-demo-overlay .chart-stage canvas {
+      pointer-events: none;
+    }
+
+    .sphere-demo-overlay .viz-controls button,
+    .sphere-demo-overlay .slider-row input {
+      position: relative;
+      z-index: 15;
+      pointer-events: auto;
+    }
+
+    .sphere-demo-overlay.is-dragging {
+      cursor: grabbing;
+      user-select: none;
+    }
+
+    .sphere-demo-overlay {
+      cursor: grab;
+    }
+
+    body.sphere-demo-active {
+      overflow: hidden !important;
+    }
+
+    html:has(body.sphere-demo-active) {
+      overflow: hidden !important;
+    }
+
+    body.sphere-demo-active .side-nav,
+    body.sphere-demo-active .top-bar-controls {
+      display: none !important;
+    }
+
+    .ev-img-btn {
+      appearance: none;
+      border: 1.6px solid #cbd5e1;
+      background: #ffffff;
+      color: var(--ink);
+      border-radius: 999px;
+      padding: 0.34rem 0.9rem;
+      font-family: inherit;
+      font-size: clamp(0.9rem, 1.06vw, 1.18rem);
+      font-weight: 800;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+
+    .ev-img-btn:hover {
+      border-color: var(--blue);
+      color: var(--blue-deep);
+      background: #f0f9ff;
+    }
+
+    .ev-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 2800;
+      background: rgba(255, 255, 255, 0.97);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem 4vw;
+      gap: 0.9rem;
+    }
+
+    .ev-modal.open {
+      display: flex;
+    }
+
+    .ev-modal-top {
+      width: 100%;
+      max-width: min(92vw, 2200px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .ev-modal-stage {
+      width: 100%;
+      max-width: min(92vw, 2200px);
+      height: 74vh;
+      max-height: 74vh;
+      overflow: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 14px;
+      background: #f8fafc;
+      position: relative;
+      cursor: grab;
+    }
+
+    .ev-modal-stage.is-zoomed {
+      align-items: flex-start;
+      justify-content: flex-start;
+    }
+
+    .ev-modal-stage.is-dragging {
+      cursor: grabbing;
+      user-select: none;
+    }
+
+    .ev-modal-stage img {
+      max-width: 96%;
+      max-height: 69vh;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      display: block;
+      image-rendering: -webkit-optimize-contrast;
+      flex: 0 0 auto;
+    }
+
+    .ev-modal-stage.is-zoomed img {
+      max-width: none;
+      max-height: none;
+      margin: auto;
+    }
+
+    .ev-zoom-bar {
+      width: 100%;
+      max-width: min(92vw, 2200px);
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .ev-zoom-bar input[type="range"] {
+      flex: 1;
+      height: 6px;
+      accent-color: var(--blue);
+      cursor: pointer;
+    }
+
+    .ev-placeholder-msg {
+      padding: 2rem 2.4rem;
+      max-width: 68ch;
+      text-align: center;
+      color: var(--ink-body);
+      font-size: clamp(0.96rem, 1.15vw, 1.25rem);
+      line-height: 1.5;
+    }
+
+    @media (max-width: 1060px) {
+      .slide-wrap {
+        height: auto;
+        min-height: 100vh;
+        overflow-y: auto;
+      }
+      .split-layout, .split-layout.split-iter, .explain-grid-4 {
+        grid-template-columns: 1fr;
+      }
+      .metrics-grid-4 {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .side-nav {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="hover-tip" id="hoverTip"></div>
+
+  <div class="top-bar-controls">
+    <button class="global-fs-btn" id="btnGlobalFs" type="button" title="Pulsa Escape para salir">⛶ Pantalla completa</button>
+  </div>
+
+  <nav class="side-nav" aria-label="Navegación de diapositivas">
+    <button class="nav-arrow" id="btnPrevSlide" type="button" title="Diapositiva anterior (↑)">↑</button>
+    <button class="nav-dot active" data-s="0" title="1. Título e Iris Animado" type="button"></button>
+    <button class="nav-dot" data-s="1" title="2. Métricas y Qué Significan" type="button"></button>
+    <button class="nav-dot" data-s="2" title="3. Datos y Partición" type="button"></button>
+    <button class="nav-dot" data-s="3" title="4. Desenrollado Polar (128×512)" type="button"></button>
+    <button class="nav-dot" data-s="4" title="5. Red Neuronal Integrada" type="button"></button>
+    <button class="nav-dot" data-s="5" title="6. Verificación 1:1 y Umbral" type="button"></button>
+    <button class="nav-dot" data-s="6" title="7. Sectores, Asimetría y U-Net" type="button"></button>
+    <button class="nav-dot" data-s="7" title="8. Convergencia en 28 Épocas" type="button"></button>
+    <button class="nav-dot" data-s="8" title="9. Conclusiones y Reto Abierto" type="button"></button>
+    <button class="nav-arrow" id="btnNextSlide" type="button" title="Diapositiva siguiente (↓)">↓</button>
+  </nav>
+
+  <div class="polar-demo-overlay" id="polarDemoOverlay" role="dialog" aria-modal="true" aria-label="Demo interactiva de desenrollado polar">
+    <div class="viz-controls">
+      <span class="viz-msg">Desenrollado: <span class="angle-fixed" id="morphPctVal">0%</span> · Barrido θ: <span class="angle-fixed" id="polarDegVal">0°</span> · Radio r: 0.32 → 0.96 · <span id="polarCovVal" style="color:#0d9488;">Tejido útil: 100.0%</span></span>
+      <div class="btn-group">
+        <button class="pill-btn orange-on" id="btnPolarPlay" type="button">⏸ Pausar bucle</button>
+        <button class="pill-btn on" id="btnPolarMaskToggle" type="button">Máscara oclusión</button>
+        <button class="pill-btn on" id="btnPolarSectorsToggle" type="button">8 sectores θ</button>
+        <button class="pill-btn" id="btnPolarGradToggle" type="button">Gradiente radial ∂r</button>
+        <button class="pill-btn" id="btnClosePolarDemo" type="button">✕ Cerrar demo (Esc)</button>
+      </div>
+    </div>
+    <div class="chart-stage">
+      <canvas id="canvasPolar"></canvas>
+    </div>
+    <div class="slider-row">
+      <span class="viz-msg">Progreso de desenrollado (0% anillo → 100% tira):</span>
+      <input id="polarMorphRange" type="range" min="0" max="100" step="0.5" value="0" />
+    </div>
+    <div class="slider-row">
+      <span class="viz-msg">Ángulo θ (0°–360°):</span>
+      <input id="polarRange" type="range" min="0" max="360" value="0" />
+    </div>
+  </div>
+
+  <div class="sphere-demo-overlay" id="sphereDemoOverlay" role="dialog" aria-modal="true" aria-label="Simulación interactiva de Normalización L2 e Hiperesfera S^255" title="Arrastra para rotar la esfera 3D · Usa la rueda del ratón para hacer zoom">
+    <div class="viz-controls">
+      <span class="viz-msg" id="sphereHeaderMsg">Normalización L2 · Hiperesfera S²⁵⁵ · θ = <span id="sphereAngleVal" style="font-variant-numeric:tabular-nums;">18°</span> (cos(<span id="sphereCosThetaLabel">18°</span>) = <span id="sphereCosVal" style="color:#0d9488;">0.9511</span>)</span>
+      <div class="btn-group">
+        <button class="pill-btn orange-on" id="btnSphereNorm" type="button">● Normalizado L2 (||v||₂ = 1)</button>
+        <button class="pill-btn" id="btnSphereArcMargin" type="button">Margen ArcFace (m=0.30, s=64)</button>
+        <button class="pill-btn cls-blue on" id="btnSphereSame" type="button">Mismo iris (θ = 18°)</button>
+        <button class="pill-btn cls-rose" id="btnSphereDiff" type="button">Iris distinto (θ = 108°)</button>
+        <button class="pill-btn" id="btnSphereAutoRot" type="button">⏸ Pausar giro</button>
+        <button class="pill-btn" id="btnSphereZoomReset" type="button" title="Restaurar zoom 100%">100%</button>
+        <button class="pill-btn" id="btnCloseSphereDemo" type="button">✕ Cerrar (Esc)</button>
+      </div>
+    </div>
+    <div class="chart-stage" id="sphereStage">
+      <canvas id="canvasSphere"></canvas>
+    </div>
+    <div class="slider-row">
+      <span class="viz-msg">Ángulo θ entre vectores (0°–180°):</span>
+      <input id="sphereAngleRange" type="range" min="0" max="180" step="1" value="18" />
+      <span class="viz-msg" style="margin-left:0.6rem;">Zoom (<span class="angle-fixed" id="sphereZoomLabel">100%</span>):</span>
+      <input id="sphereZoomRange" type="range" min="65" max="260" step="5" value="100" style="max-width:220px;" />
+    </div>
+  </div>
+
+  <div class="ev-modal" id="evOutputModal" role="dialog" aria-modal="true" aria-label="Evidencia de salida del notebook">
+    <div class="ev-modal-top">
+      <span class="viz-msg" id="evModalTitle">Salida del notebook</span>
+      <div class="btn-group">
+        <button class="pill-btn" id="btnEvZoomOut" type="button" title="Alejar imagen (−15%)">− Zoom</button>
+        <button class="pill-btn on" id="btnEvZoomReset" type="button" title="Restaurar escala 100%">100%</button>
+        <button class="pill-btn" id="btnEvZoomIn" type="button" title="Acercar imagen (+15%)">+ Zoom</button>
+        <button class="pill-btn orange-on" id="btnCloseEvModal" type="button">✕ Cerrar (Esc)</button>
+      </div>
+    </div>
+    <div class="ev-modal-stage" id="evModalStage" title="Usa la barra de zoom, la rueda del ratón o arrastra para desplazarte"></div>
+    <div class="ev-zoom-bar">
+      <span class="viz-msg">Zoom imagen (<span class="angle-fixed" id="evZoomPctLabel">100%</span>):</span>
+      <input id="evZoomRange" type="range" min="50" max="1000" step="10" value="100" />
+    </div>
+  </div>
+
+  <main>
+    <section class="slide-wrap" data-s="0">
+      <div class="hero-only">
+        <h1 class="hero-main-title">Reconocimiento Biométrico de Iris con Deep Learning</h1>
+        <div class="hero-iris-only-stage" id="heroIrisStage">
+          <div class="hero-iris-shadow-wrap">
+            <img id="heroIrisPhoto" class="hero-iris-photo" src="./images/iris.jpeg" alt="Iris biométrico de alta resolución" />
+          </div>
+          <canvas id="canvasIrisHud" class="hero-iris-hud"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide-wrap" data-s="1">
+      <div class="slide-body">
+        <div class="metrics-grid-4">
+          <div class="metric-stat">
+            <div class="m-top">AUC-ROC FINAL</div>
+            <div class="m-big" style="color:#0284c7;">0.99629</div>
+            <div class="m-cap">Verificación 1:1</div>
+          </div>
+          <div class="metric-stat">
+            <div class="m-top">EER FINAL</div>
+            <div class="m-big" style="color:#ea580c;">2.89%</div>
+            <div class="m-cap">Desde 7.28%</div>
+          </div>
+          <div class="metric-stat">
+            <div class="m-top">FRR @ FAR ≤ 0.01%</div>
+            <div class="m-big" style="color:#0d9488;">20.13%</div>
+            <div class="m-cap">Umbral coseno 0.6068</div>
+          </div>
+          <div class="metric-stat">
+            <div class="m-top">RETO ASIMETRÍA ≥ 12%</div>
+            <div class="m-big" style="color:#d97706;">44.41%</div>
+            <div class="m-cap">FRR en máxima seguridad</div>
+          </div>
+        </div>
+
+        <div class="explain-grid-4">
+          <div class="explain-item">
+            <h3>AUC-ROC (0.99629)</h3>
+            <p>Mide lo bien que el sistema distingue dos capturas del mismo ojo frente a dos capturas de ojos distintos. Cuanto más cerca de 1.00, mejor separación global.</p>
+          </div>
+          <div class="explain-item n-orange">
+            <h3>EER — Tasa de Error Igualado (2.89%)</h3>
+            <p>Es el punto donde coinciden el error de aceptar un ojo distinto como si fuera el mismo y el de rechazar dos capturas de un ojo que sí es el mismo. Cuanto más bajo, mayor precisión.</p>
+          </div>
+          <div class="explain-item n-teal">
+            <h3>FRR @ FAR ≤ 0.01% (20.13%)</h3>
+            <p>Exigimos aceptar como máximo 1 ojo impostor de cada 10.000 comparaciones (umbral 0.6068). Bajo esa exigencia tan alta, indica el porcentaje de pares del mismo ojo que quedan rechazados.</p>
+          </div>
+          <div class="explain-item n-amber">
+            <h3>Reto Asimetría ≥ 12% (44.41%)</h3>
+            <p>Ocurre al comparar dos fotos del mismo ojo con mucha diferencia de apertura palpebral. Al compartir menos superficie de iris visible bajo máxima seguridad, sube el rechazo.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide-wrap" data-s="2">
+      <div class="slide-body">
+        <h2 class="sec-title">20.000 imágenes en 2.000 clases de iris</h2>
+        <p class="sec-sub">1.000 personas, ojo izquierdo y derecho como clases separadas, y partición 8 train, 1 validación y 1 test por clase.</p>
+
+        <div class="split-layout">
+          <div>
+            <ul class="bullets">
+              <li><strong>20.000 imágenes</strong> en escala de grises de <strong>1.000 sujetos</strong> (10 capturas por ojo).</li>
+              <li><strong>2.000 clases</strong> (<code>sujeto_ojo</code>): cada ojo tiene una textura distinta.</li>
+              <li><strong>Partición estratificada:</strong> 16.000 train (8/clase), 2.000 val (1/clase) y 2.000 test (1/clase).</li>
+            </ul>
+            <div class="note-line"><strong>Clave:</strong> activa o desactiva particiones en el gráfico y pasa el ratón sobre cada bloque para ver su detalle.</div>
+          </div>
+
+          <div class="viz-shell" id="shell-splits">
+            <div class="viz-controls">
+              <span class="viz-msg">Selecciona qué particiones mostrar</span>
+              <div class="btn-group">
+                <button class="pill-btn cls-blue on" data-sp="train" type="button">Train (16.000)</button>
+                <button class="pill-btn cls-orange on" data-sp="val" type="button">Val (2.000)</button>
+                <button class="pill-btn cls-teal on" data-sp="test" type="button">Test (2.000)</button>
+                <button class="pill-btn" data-fs="shell-splits" type="button">⛶ Ampliar</button>
+              </div>
+            </div>
+            <div class="chart-stage">
+              <canvas id="canvasSplits"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide-wrap" data-s="3">
+      <div class="slide-body">
+        <h2 class="sec-title">Desenrollado polar del iris (128 × 512)</h2>
+        <p class="sec-sub">Pasamos de mirar todo el ojo (donde Grad-CAM mostraba atención en párpados o piel) a transformar el anillo polar con máscara.</p>
+
+        <div class="split-layout">
+          <div>
+            <ul class="bullets">
+              <li><strong>Anillo circular:</strong> recorremos desde la pupila hasta el borde externo del iris y los 360° del ángulo θ.</li>
+              <li><strong>Tira 128 × 512:</strong> el radio va en vertical (pupila arriba, limbo abajo) y el ángulo θ en horizontal.</li>
+              <li><strong>Máscara válida:</strong> excluimos párpados, pestañas y reflejos para que solo entre tejido sano.</li>
+            </ul>
+            <div class="ev-trigger-row">
+              <button class="ev-img-btn" data-ev="gradcam" type="button">Ver Grad-CAM previo (Celda 6)</button>
+              <button class="ev-img-btn" data-ev="polar-raw" type="button">Ver tira polar + máscara (Celda 7)</button>
+            </div>
+          </div>
+
+          <div class="demo-launch-card">
+            <p class="sec-sub" style="margin:0;">Abre la simulación interactiva a pantalla completa para ver en bucle cómo el anillo del iris se desenrolla en una tira rectangular y vuelve a enrollarse.</p>
+            <button class="btn-demo-hero" id="btnOpenPolarDemo" type="button">▶ Demo interactiva de desenrollado polar</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide-wrap" data-s="4">
+      <div class="slide-body">
+        <h2 class="sec-title">Arquitectura circular, pooling enmascarado y ArcFace 256-D</h2>
+        <p class="sec-sub">Flujo continuo de tensores y activaciones neuronales desde la tira polar hasta el vector normalizado de 256 dimensiones.</p>
+
+        <div class="split-layout">
+          <div>
+            <ul class="bullets">
+              <li><strong>Padding circular:</strong> une 0° y 360° en horizontal para evitar cortes artificiales en los bordes angulares.</li>
+              <li><strong>Backbone ResNet-34 y pooling enmascarado:</strong> pondera activaciones únicamente sobre píxeles válidos.</li>
+              <li><strong>ArcFace (256-D):</strong> proyecta cada captura a un vector L2-normalizado en una hiperesfera unitaria.</li>
+            </ul>
+            <div class="note-line"><strong>Interactivo:</strong> pasa el cursor o haz clic en cualquier etapa o neurona para inspeccionar su tensor.</div>
+            <div class="ev-trigger-stack">
+              <button class="ev-img-btn" data-ev="gradcam-polar" type="button">Ver Grad-CAM polar enmascarado (Celda 10)</button>
+              <button class="btn-demo-hero" id="btnOpenSphereDemo" type="button" style="padding:0.44rem 1.05rem;font-size:clamp(0.9rem,1.06vw,1.18rem);">▶ Normalización L2 e Hiperesfera S²⁵⁵</button>
+            </div>
+          </div>
+
+          <div class="viz-shell" id="shell-net">
+            <div class="viz-controls">
+              <span class="viz-msg" id="netDetailMsg">ResNet-34 Circular · Tensor 512 × 4 × 16</span>
+              <div class="btn-group">
+                <button class="pill-btn on" id="btnNetSignal" type="button">⏸ Pausar flujo</button>
+                <button class="pill-btn" data-fs="shell-net" type="button">⛶ Ampliar</button>
+              </div>
+            </div>
+            <div class="chart-stage">
+              <canvas id="canvasNet"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide-wrap" data-s="5">
+      <div class="slide-body">
+        <h2 class="sec-title">Verificación 1:1, similitud coseno y umbral</h2>
+        <p class="sec-sub">Comparamos parejas del mismo ojo frente a impostores con alineación multi-shift [-32..+32] px y calidad ≥ 35%.</p>
+
+        <div class="split-layout">
+          <div>
+            <ul class="bullets">
+              <li><strong>Genuinos vs. impostores:</strong> medimos el parecido entre vectores de 256 valores mediante similitud coseno.</li>
+              <li><strong>Umbral 0.6068:</strong> fijado para mantener un régimen de seguridad muy estricto (FAR ≤ 0.01%).</li>
+              <li><strong>Calidad y rotación:</strong> filtramos cobertura baja (&lt;35%) y alineamos desplazamientos angulares.</li>
+            </ul>
+            <div class="note-line"><strong>Interactivo:</strong> mueve el deslizador o pasa el ratón sobre las curvas para inspeccionar el umbral.</div>
+          </div>
+
+          <div class="viz-shell" id="shell-dist">
+            <div class="viz-controls">
+              <span class="viz-msg" id="distThreshMsg">Umbral: 0.6068 (FAR ≤ 0.01%)</span>
+              <div class="btn-group">
+                <button class="pill-btn cls-blue on" data-curve="gen" type="button">Genuinos</button>
+                <button class="pill-btn cls-rose on" data-curve="imp" type="button">Impostores</button>
+                <button class="pill-btn" id="btnDistReset" type="button">↺ 0.6068</button>
+                <button class="pill-btn" data-fs="shell-dist" type="button">⛶ Ampliar</button>
+              </div>
+            </div>
+            <div class="chart-stage">
+              <canvas id="canvasDist"></canvas>
+            </div>
+            <div class="slider-row">
+              <span class="viz-msg">Umbral similitud:</span>
+              <input id="distRange" type="range" min="0.20" max="0.92" step="0.001" value="0.6068" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide-wrap" data-s="6">
+      <div class="slide-body">
+        <h2 class="sec-title">8 sectores, ajuste asimétrico y segmentación con IrisUNet</h2>
+        <p class="sec-sub">Dividimos el anillo en 8 sectores, evaluamos pares asimétricos y entrenamos una U-Net con ejemplos de confianza ≥ 0.62.</p>
+
+        <div class="split-layout split-iter">
+          <div>
+            <table class="iter-table">
+              <thead>
+                <tr>
+                  <th>Enfoque</th>
+                  <th>AUC-ROC</th>
+                  <th>EER</th>
+                  <th>FRR @ 0.01%</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>8 sectores + oclusión</td>
+                  <td>0.97524</td>
+                  <td>7.28%</td>
+                  <td>24.04%</td>
+                </tr>
+                <tr>
+                  <td>Pares asimétricos</td>
+                  <td>0.97098</td>
+                  <td>7.66%</td>
+                  <td>20.92%</td>
+                </tr>
+                <tr class="best">
+                  <td>IrisUNet + Norm. local</td>
+                  <td>0.99629</td>
+                  <td>2.89%</td>
+                  <td>20.13%</td>
+                </tr>
+              </tbody>
+            </table>
+            <div class="note-line"><strong>Interactivo:</strong> activa o desactiva enfoques y cambia entre AUC-ROC, EER y FRR.</div>
+
+          </div>
+
+          <div class="viz-shell" id="shell-iter">
+            <div class="viz-controls">
+              <span class="viz-msg" id="iterMsg">AUC-ROC (más alto es mejor)</span>
+              <div class="btn-group">
+                <button class="pill-btn on" data-m="auc" type="button">AUC-ROC</button>
+                <button class="pill-btn" data-m="eer" type="button">EER %</button>
+                <button class="pill-btn" data-m="frr" type="button">FRR @ 0.01%</button>
+                <button class="pill-btn cls-blue on" data-sbar="0" type="button">8 Sectores</button>
+                <button class="pill-btn cls-orange on" data-sbar="1" type="button">Asimétrico</button>
+                <button class="pill-btn cls-teal on" data-sbar="2" type="button">IrisUNet</button>
+                <button class="pill-btn" data-fs="shell-iter" type="button">⛶ Ampliar</button>
+              </div>
+            </div>
+            <div class="chart-stage">
+              <canvas id="canvasIter"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide-wrap" data-s="7">
+      <div class="slide-body">
+        <h2 class="sec-title">Curva de aprendizaje en 28 épocas (Val Top-1: 88.95%)</h2>
+        <p class="sec-sub">Evolución de la precisión en entrenamiento y validación a lo largo de 28 épocas sobre las 2.000 clases del iris.</p>
+
+        <div class="split-layout">
+          <div>
+            <ul class="bullets">
+              <li><strong>Train Top-1:</strong> evoluciona de forma continua hasta <strong>99.91%</strong>.</li>
+              <li><strong>Val Top-1 y Val Top-5:</strong> alcanzan <strong>88.95%</strong> y <strong>93.65%</strong> en la época 28.</li>
+              <li><strong>Control total:</strong> detén o reanuda el avance fluido o desplázate época a época con el cursor.</li>
+            </ul>
+            <div class="note-line"><strong>Consejo:</strong> pasa el ratón por la gráfica para leer el valor exacto de cada época en cualquier curva.</div>
+            <div class="ev-trigger-row">
+              <button class="ev-img-btn" data-ev="polar-unet" type="button">Ver tiras polares finales U-Net (Celda 20)</button>
+            </div>
+          </div>
+
+          <div class="viz-shell" id="shell-epochs">
+            <div class="viz-controls">
+              <span class="viz-msg" id="epReadout">Época 28.0 / 28 · Val Top-1: 88.95% · Val Top-5: 93.65%</span>
+              <div class="btn-group">
+                <button class="pill-btn orange-on" id="btnEpToggle" type="button">▶ Reproducir</button>
+                <button class="pill-btn" id="btnEpRestart" type="button">↺ Reiniciar</button>
+                <button class="pill-btn cls-blue on" data-serie="tr" type="button">Train Top-1</button>
+                <button class="pill-btn cls-orange on" data-serie="v1" type="button">Val Top-1</button>
+                <button class="pill-btn cls-teal on" data-serie="v5" type="button">Val Top-5</button>
+                <button class="pill-btn" data-fs="shell-epochs" type="button">⛶ Ampliar</button>
+              </div>
+            </div>
+            <div class="epoch-legend" aria-label="Leyenda de series de entrenamiento">
+              <span class="epoch-leg-item"><span class="leg-swatch-solid" style="background:#0284c7;"></span>Train Top-1 (azul sólida)</span>
+              <span class="epoch-leg-item"><span class="leg-swatch-solid" style="background:#f97316;"></span>Val Top-1 (naranja sólida)</span>
+              <span class="epoch-leg-item"><span class="leg-swatch-dash"></span>Val Top-5 (verde discontinua)</span>
+            </div>
+            <div class="chart-stage">
+              <canvas id="canvasEpochs"></canvas>
+            </div>
+            <div class="slider-row">
+              <span class="viz-msg">Época (1–28):</span>
+              <input id="epRange" type="range" min="1" max="28" step="0.1" value="28" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide-wrap" data-s="8">
+      <div class="slide-body">
+        <h2 class="sec-title">Conclusiones y reto abierto: asimetría de cobertura</h2>
+        <p class="sec-sub">AUC 0.99629 y EER 2.89% en verificación global; mayor tasa de rechazo cuando hay fuerte asimetría de apertura palpebral.</p>
+
+        <div class="split-layout">
+          <div>
+            <ul class="bullets">
+              <li><strong>Fortalezas:</strong> desenrollado polar con máscara, convolución circular, 8 sectores, ArcFace 256-D e <code>IrisUNet</code> logran un <strong>EER del 2.89%</strong>.</li>
+              <li><strong>Reto abierto:</strong> con <code>diff_cov ≥ 12%</code> y máxima seguridad, el FRR sube al <strong>44.41%</strong> por menor área de iris compartida.</li>
+              <li><strong>Próximos pasos:</strong> evaluar sectores visibles comunes, reforzar casos difíciles y exportar a ONNX.</li>
+            </ul>
+            <div class="note-line"><strong>Cierre:</strong> alta fiabilidad en condiciones habituales y línea clara de mejora ante oclusiones asimétricas.</div>
+          </div>
+
+          <div class="viz-shell" id="shell-asym">
+            <div class="viz-controls">
+              <span class="viz-msg">Pasa el ratón por las barras para ver cada valor</span>
+              <div class="btn-group">
+                <button class="pill-btn" data-fs="shell-asym" type="button">⛶ Ampliar</button>
+              </div>
+            </div>
+            <div class="chart-stage">
+              <canvas id="canvasAsym"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      const tip = document.getElementById('hoverTip');
+      function moveTip(clientX, clientY, text) {
+        tip.innerHTML = text;
+        const pad = 16;
+        const left = Math.min(window.innerWidth - 400, Math.max(12, clientX + pad));
+        const top = Math.min(window.innerHeight - 100, Math.max(12, clientY - 40));
+        tip.style.left = left + 'px';
+        tip.style.top = top + 'px';
+        tip.classList.add('visible');
+      }
+      function hideTip() {
+        tip.classList.remove('visible');
+      }
+
+      // Anclaje estricto a la diapositiva activa al redimensionar o hacer zoom en el navegador
+      let activeSlideIdx = 0;
+      let isProgrammaticScroll = false;
+
+      // Estado único y explícito para evitar conflictos entre pantalla completa global y de gráfica
+      let expandedChartShell = null;
+      const btnGlobalFs = document.getElementById('btnGlobalFs');
+
+      function refreshFullscreenUI() {
+        document.body.classList.toggle('chart-fs-active', Boolean(expandedChartShell));
+        document.querySelectorAll('[data-fs]').forEach(btn => {
+          const targetId = btn.getAttribute('data-fs');
+          const isExpanded = Boolean(expandedChartShell && expandedChartShell.id === targetId);
+          btn.textContent = isExpanded ? '✕ Salir ampliación (Esc)' : '⛶ Ampliar';
+          btn.classList.toggle('orange-on', isExpanded);
+        });
+        const isDocFs = Boolean(document.fullscreenElement === document.documentElement);
+        btnGlobalFs.textContent = isDocFs ? '✕ Salir pantalla completa' : '⛶ Pantalla completa';
+        btnGlobalFs.classList.toggle('orange-on', isDocFs);
+      }
+
+      function exitChartExpanded() {
+        if (!expandedChartShell) return;
+        expandedChartShell.classList.remove('is-chart-fs');
+        expandedChartShell = null;
+        refreshFullscreenUI();
+        requestAnimationFrame(() => {
+          renderAll();
+          updateScrollFade();
+        });
+      }
+
+      function toggleChartExpanded(shell) {
+        if (!shell) return;
+        if (expandedChartShell === shell) {
+          exitChartExpanded();
+          return;
+        }
+        if (expandedChartShell) {
+          expandedChartShell.classList.remove('is-chart-fs');
+        }
+        expandedChartShell = shell;
+        shell.classList.add('is-chart-fs');
+        refreshFullscreenUI();
+        requestAnimationFrame(() => {
+          renderAll();
+        });
+      }
+
+      btnGlobalFs.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (expandedChartShell) {
+          exitChartExpanded();
+          return;
+        }
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen().catch(() => {});
+        } else {
+          document.exitFullscreen().catch(() => {});
+        }
+      });
+
+      document.querySelectorAll('[data-fs]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const shell = document.getElementById(btn.getAttribute('data-fs'));
+          toggleChartExpanded(shell);
+        });
+      });
+
+      const wraps = Array.from(document.querySelectorAll('.slide-wrap'));
+      const bodies = wraps.map(w => w.querySelector('.slide-body') || w.querySelector('.hero-only'));
+      const dots = Array.from(document.querySelectorAll('.nav-dot'));
+
+      function lockToSlide(idx, smooth) {
+        const clamped = Math.max(0, Math.min(wraps.length - 1, idx));
+        activeSlideIdx = clamped;
+        isProgrammaticScroll = true;
+        wraps[clamped].scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' });
+        dots.forEach((d, i) => d.classList.toggle('active', i === clamped));
+        setTimeout(() => {
+          isProgrammaticScroll = false;
+          updateScrollFade();
+        }, smooth ? 420 : 40);
+      }
+
+      document.getElementById('btnPrevSlide').addEventListener('click', () => lockToSlide(activeSlideIdx - 1, true));
+      document.getElementById('btnNextSlide').addEventListener('click', () => lockToSlide(activeSlideIdx + 1, true));
+
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') {
+          if (evModalOpen) { closeEvModal(); return; }
+          if (sphereDemoOpen) { closeSphereDemo(); return; }
+          if (demoOpen) {
+            closePolarDemo();
+          } else if (expandedChartShell) {
+            e.preventDefault();
+            exitChartExpanded();
+          }
+          return;
+        }
+        if (!demoOpen && !sphereDemoOpen && !expandedChartShell && !evModalOpen) {
+          if (e.key === 'ArrowDown' || e.key === 'PageDown') {
+            e.preventDefault();
+            lockToSlide(activeSlideIdx + 1, true);
+          } else if (e.key === 'ArrowUp' || e.key === 'PageUp') {
+            e.preventDefault();
+            lockToSlide(activeSlideIdx - 1, true);
+          }
+        }
+      });
+
+      document.addEventListener('fullscreenchange', () => {
+        refreshFullscreenUI();
+        lockToSlide(activeSlideIdx, false);
+        setTimeout(renderAll, 60);
+      });
+
+      function updateScrollFade() {
+        const vh = window.innerHeight || 1;
+        let closestIdx = activeSlideIdx;
+        let minDist = Infinity;
+
+        wraps.forEach((sec, idx) => {
+          const r = sec.getBoundingClientRect();
+          const secCenter = r.top + r.height * 0.5;
+          const dist = Math.abs(secCenter - vh * 0.5);
+          if (dist < minDist) {
+            minDist = dist;
+            closestIdx = idx;
+          }
+
+          const normDist = Math.min(1, dist / (vh * 0.85));
+          const visibility = Math.max(0.12, Math.min(1, 1 - Math.pow(normDist, 1.8)));
+          const body = bodies[idx];
+          if (body) {
+            body.style.opacity = visibility.toFixed(3);
+            const offset = ((secCenter - vh * 0.5) / vh) * -28;
+            const scale = 0.985 + 0.015 * visibility;
+            body.style.transform = `translateY(${offset.toFixed(1)}px) scale(${scale.toFixed(4)})`;
+          }
+        });
+
+        if (!isProgrammaticScroll) {
+          activeSlideIdx = closestIdx;
+        }
+        dots.forEach((d, idx) => d.classList.toggle('active', idx === activeSlideIdx));
+      }
+
+      dots.forEach((dot, idx) => {
+        dot.addEventListener('click', () => {
+          lockToSlide(idx, true);
+        });
+      });
+
+      // Re-anclaje y redibujado inmediato al maximizar, restaurar o redimensionar la ventana
+      let resizeAnchorTimer = null;
+      let resizeSettleTimer = null;
+      function handleViewportResize() {
+        clearTimeout(resizeAnchorTimer);
+        clearTimeout(resizeSettleTimer);
+        wraps[activeSlideIdx].scrollIntoView({ behavior: 'auto', block: 'start' });
+        requestAnimationFrame(() => {
+          renderAll();
+          updateScrollFade();
+        });
+        resizeAnchorTimer = setTimeout(() => {
+          wraps[activeSlideIdx].scrollIntoView({ behavior: 'auto', block: 'start' });
+          renderAll();
+          updateScrollFade();
+        }, 120);
+        resizeSettleTimer = setTimeout(() => {
+          wraps[activeSlideIdx].scrollIntoView({ behavior: 'auto', block: 'start' });
+          renderAll();
+          updateScrollFade();
+        }, 320);
+      }
+
+      window.addEventListener('scroll', updateScrollFade, { passive: true });
+      window.addEventListener('resize', handleViewportResize, { passive: true });
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', handleViewportResize, { passive: true });
+      }
+      if (typeof ResizeObserver !== 'undefined') {
+        const ro = new ResizeObserver(() => {
+          requestAnimationFrame(() => {
+            renderAll();
+            updateScrollFade();
+          });
+        });
+        ro.observe(document.documentElement);
+        document.querySelectorAll('.chart-stage, .hero-iris-only-stage').forEach(el => ro.observe(el));
+      }
+
+      function setupCanvas(canvas) {
+        const rect = canvas.getBoundingClientRect();
+        const w = Math.max(240, rect.width || canvas.parentElement.clientWidth || 700);
+        const h = Math.max(190, rect.height || canvas.parentElement.clientHeight || 360);
+        const dpr = Math.min(2.5, window.devicePixelRatio || 1);
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        return { ctx, w, h, isFs: Boolean(expandedChartShell && expandedChartShell.contains(canvas)) };
+      }
+
+      // HUD Biométrico animado superpuesto a la imagen real del iris (8 sectores + barrido polar)
+      const heroIrisPhoto = document.getElementById('heroIrisPhoto');
+      const cIrisHud = document.getElementById('canvasIrisHud');
+      let hudAngle = 0;
+
+      // Extraemos píxeles de la imagen real del iris para usarlos también en la demo de desenrollado polar
+      const texSize = 512;
+      const offTex = document.createElement('canvas');
+      offTex.width = texSize;
+      offTex.height = texSize;
+      const octx = offTex.getContext('2d');
+      let irisSampleData = null;
+
+      function captureIrisPixels() {
+        if (!heroIrisPhoto.complete || !heroIrisPhoto.naturalWidth) return;
+        octx.clearRect(0, 0, texSize, texSize);
+        octx.drawImage(heroIrisPhoto, 0, 0, texSize, texSize);
+        try {
+          irisSampleData = octx.getImageData(0, 0, texSize, texSize).data;
+        } catch (e) {
+          irisSampleData = null;
+        }
+      }
+      if (heroIrisPhoto.complete) captureIrisPixels();
+      heroIrisPhoto.addEventListener('load', () => {
+        captureIrisPixels();
+        if (demoOpen) drawPolarMorph();
+      });
+
+      function drawIrisHud() {
+        const { ctx, w, h } = setupCanvas(cIrisHud);
+        ctx.clearRect(0, 0, w, h);
+
+        const cx = w * 0.5;
+        const cy = h * 0.5;
+        const outerRingR = Math.min(w, h) * 0.468;
+        const irisOuterR = Math.min(w, h) * 0.422;
+        const pupilRingR = irisOuterR * 0.305;
+
+        // Anillo exterior graduado (360° marcas biométricas)
+        ctx.save();
+        ctx.translate(cx, cy);
+        for (let deg = 0; deg < 360; deg += 5) {
+          const rad = (deg * Math.PI) / 180;
+          const isSector = deg % 45 === 0;
+          const r0 = outerRingR - (isSector ? 10 : 5);
+          const r1 = outerRingR;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(rad) * r0, Math.sin(rad) * r0);
+          ctx.lineTo(Math.cos(rad) * r1, Math.sin(rad) * r1);
+          ctx.strokeStyle = isSector ? 'rgba(249, 115, 22, 0.85)' : 'rgba(2, 132, 199, 0.35)';
+          ctx.lineWidth = isSector ? 2.2 : 1.1;
+          ctx.stroke();
+        }
+
+        // 8 divisiones sectoriales sutiles sobre el anillo
+        for (let s = 0; s < 8; s++) {
+          const a = (s * Math.PI) / 4 + hudAngle * 0.15;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * pupilRingR, Math.sin(a) * pupilRingR);
+          ctx.lineTo(Math.cos(a) * irisOuterR, Math.sin(a) * irisOuterR);
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+        }
+
+        // Haz de escaneo polar rotatorio suave
+        const scanStart = hudAngle;
+        const scanSpan = 0.55;
+        const grad = ctx.createConicGradient ? ctx.createConicGradient(scanStart, 0, 0) : null;
+        if (grad) {
+          grad.addColorStop(0, 'rgba(2, 132, 199, 0.28)');
+          grad.addColorStop(0.12, 'rgba(249, 115, 22, 0.14)');
+          grad.addColorStop(0.22, 'rgba(2, 132, 199, 0)');
+          grad.addColorStop(1, 'rgba(2, 132, 199, 0)');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(0, 0, irisOuterR, 0, Math.PI * 2);
+          ctx.arc(0, 0, pupilRingR, 0, Math.PI * 2, true);
+          ctx.fill();
+        }
+
+        // Línea radial líder del escáner
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(scanStart) * pupilRingR, Math.sin(scanStart) * pupilRingR);
+        ctx.lineTo(Math.cos(scanStart) * outerRingR, Math.sin(scanStart) * outerRingR);
+        ctx.strokeStyle = 'rgba(249, 115, 22, 0.9)';
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+
+        // Contorno pupilar y limbal
+        ctx.beginPath();
+        ctx.arc(0, 0, pupilRingR, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(2, 132, 199, 0.72)';
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(0, 0, irisOuterR, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(2, 132, 199, 0.45)';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      setInterval(() => {
+        if (activeSlideIdx === 0 && !demoOpen && !expandedChartShell) {
+          hudAngle = (hudAngle + 0.025) % (Math.PI * 2);
+          drawIrisHud();
+        }
+      }, 40);
+
+      const cSplits = document.getElementById('canvasSplits');
+      const splitItems = [
+        { key: 'train', label: 'Train (8/clase)', val: 16000, pct: '80%', col: '#0284c7', info: 'Train: 16.000 imágenes (8 por cada una de las 2.000 clases)' },
+        { key: 'val', label: 'Validación (1/clase)', val: 2000, pct: '10%', col: '#f97316', info: 'Validación: 2.000 imágenes (1 por clase para selección)' },
+        { key: 'test', label: 'Test (1/clase)', val: 2000, pct: '10%', col: '#0d9488', info: 'Test: 2.000 imágenes (1 por clase sin fuga de datos)' }
+      ];
+      const activeSplits = { train: true, val: true, test: true };
+      let splitBarsHit = [];
+
+      document.querySelectorAll('[data-sp]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const k = btn.getAttribute('data-sp');
+          activeSplits[k] = !activeSplits[k];
+          btn.classList.toggle('on', activeSplits[k]);
+          drawSplits();
+        });
+      });
+
+      function drawSplits() {
+        const { ctx, w, h, isFs } = setupCanvas(cSplits);
+        ctx.clearRect(0, 0, w, h);
+        splitBarsHit = [];
+
+        const scaleF = isFs ? 1.65 : 1.24;
+        const visible = splitItems.filter(it => activeSplits[it.key]);
+        if (visible.length === 0) {
+          ctx.fillStyle = '#475569';
+          ctx.font = `700 ${Math.round(17 * scaleF)}px "Plus Jakarta Sans", sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.fillText('Activa al menos una partición arriba', w / 2, h / 2);
+          return;
+        }
+
+        const totalVis = visible.reduce((acc, x) => acc + x.val, 0);
+        const padX = Math.max(36, w * 0.05);
+        const barH = Math.min(isFs ? 160 : 112, h * 0.32);
+        const topY = Math.max(50, (h - barH) * 0.36);
+        const totalW = w - padX * 2;
+        const gapPx = visible.length > 1 ? Math.max(10, Math.min(20, totalW * 0.02)) : 0;
+        const usableW = Math.max(120, totalW - gapPx * (visible.length - 1));
+        let curX = padX;
+
+        ctx.fillStyle = '#0f172a';
+        ctx.font = `800 ${Math.round(17.5 * scaleF)}px "Plus Jakarta Sans", sans-serif`;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(`Total mostrado: ${totalVis.toLocaleString('es-ES')} imágenes`, padX, Math.max(24, topY - 18));
+
+        function fitLabelFont(text, maxWidth, baseSize, minSize, weight) {
+          let sz = baseSize;
+          while (sz > minSize) {
+            ctx.font = `${weight} ${sz}px "Plus Jakarta Sans", sans-serif`;
+            if (ctx.measureText(text).width <= maxWidth) return sz;
+            sz -= 1;
+          }
+          ctx.font = `${weight} ${minSize}px "Plus Jakarta Sans", sans-serif`;
+          return minSize;
+        }
+
+        visible.forEach((it, idx) => {
+          const segW = usableW * (it.val / totalVis);
+          const centerX = curX + segW / 2;
+
+          ctx.fillStyle = it.col;
+          ctx.beginPath();
+          ctx.roundRect(curX, topY, Math.max(16, segW), barH, 12);
+          ctx.fill();
+
+          if (segW >= 44) {
+            fitLabelFont(it.pct, segW - 10, Math.round(21 * scaleF), 14, 900);
+            ctx.fillStyle = '#ffffff';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(it.pct, centerX, topY + barH / 2);
+          }
+
+          const labelMaxW = Math.max(76, segW + gapPx * 0.85);
+          const lblSize = fitLabelFont(it.label, labelMaxW, Math.round(17.5 * scaleF), 13, 800);
+          ctx.fillStyle = '#0f172a';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'top';
+          const lblY = topY + barH + 12;
+          ctx.fillText(it.label, centerX, lblY);
+
+          const countText = `${it.val.toLocaleString('es-ES')} imgs`;
+          fitLabelFont(countText, labelMaxW, Math.round(15.5 * scaleF), 12, 700);
+          ctx.fillStyle = '#475569';
+          ctx.fillText(countText, centerX, lblY + lblSize + 5);
+
+          splitBarsHit.push({
+            x: curX,
+            y: topY,
+            w: segW,
+            h: barH,
+            tip: `${it.info} · Valor: ${it.val.toLocaleString('es-ES')} (${it.pct})`
+          });
+          curX += segW + (idx < visible.length - 1 ? gapPx : 0);
+        });
+      }
+
+      cSplits.addEventListener('mousemove', e => {
+        const r = cSplits.getBoundingClientRect();
+        const mx = e.clientX - r.left, my = e.clientY - r.top;
+        const hit = splitBarsHit.find(b => mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.h);
+        if (hit) moveTip(e.clientX, e.clientY, hit.tip); else hideTip();
+      });
+      cSplits.addEventListener('mouseleave', hideTip);
+
+      const polarDemoOverlay = document.getElementById('polarDemoOverlay');
+      const btnOpenPolarDemo = document.getElementById('btnOpenPolarDemo');
+      const btnClosePolarDemo = document.getElementById('btnClosePolarDemo');
+      const cPolar = document.getElementById('canvasPolar');
+      const polarRange = document.getElementById('polarRange');
+      const polarMorphRange = document.getElementById('polarMorphRange');
+      const polarDegVal = document.getElementById('polarDegVal');
+      const morphPctVal = document.getElementById('morphPctVal');
+      const polarCovVal = document.getElementById('polarCovVal');
+      const btnPolarPlay = document.getElementById('btnPolarPlay');
+      const btnPolarMaskToggle = document.getElementById('btnPolarMaskToggle');
+      const btnPolarSectorsToggle = document.getElementById('btnPolarSectorsToggle');
+      const btnPolarGradToggle = document.getElementById('btnPolarGradToggle');
+
+      let demoOpen = false;
+      let polarAuto = true;
+      let showLidMask = true;
+      let showPolarSectors = true;
+      let showPolarGrad = false;
+      let degAngle = 0;
+      let morphT = 0;
+      let loopClock = 0;
+      let polarStripBox = { x: 0, y: 0, w: 0, h: 0 };
+      let draggingPolar = false;
+
+      btnOpenPolarDemo.addEventListener('click', () => {
+        exitChartExpanded();
+        if (!irisSampleData) captureIrisPixels();
+        demoOpen = true;
+        polarAuto = true;
+        document.body.classList.add('polar-demo-active');
+        btnPolarPlay.textContent = '⏸ Pausar bucle';
+        polarDemoOverlay.classList.add('open');
+        setTimeout(drawPolarMorph, 30);
+      });
+
+      function closePolarDemo() {
+        demoOpen = false;
+        hideTip();
+        document.body.classList.remove('polar-demo-active');
+        polarDemoOverlay.classList.remove('open');
+      }
+
+      btnClosePolarDemo.addEventListener('click', closePolarDemo);
+
+      btnPolarMaskToggle.addEventListener('click', () => {
+        showLidMask = !showLidMask;
+        btnPolarMaskToggle.classList.toggle('on', showLidMask);
+        drawPolarMorph();
+      });
+
+      btnPolarSectorsToggle.addEventListener('click', () => {
+        showPolarSectors = !showPolarSectors;
+        btnPolarSectorsToggle.classList.toggle('on', showPolarSectors);
+        drawPolarMorph();
+      });
+
+      btnPolarGradToggle.addEventListener('click', () => {
+        showPolarGrad = !showPolarGrad;
+        btnPolarGradToggle.classList.toggle('on', showPolarGrad);
+        drawPolarMorph();
+      });
+
+      // Oclusión realista separada de la costura 0°/360°: párpado superior (52°..128°), párpado inferior (232°..308°), pestañas y reflejo especular
+      function classifyPolarCell(degMid, rMid) {
+        if (!showLidMask) return { occluded: false, type: 'Estroma sin máscara activa', weight: 1.0 };
+        const upperLid = (degMid >= 52 && degMid <= 128) && (rMid >= 0.66 - 0.14 * Math.sin(((degMid - 52) / 76) * Math.PI));
+        const lowerLid = (degMid >= 232 && degMid <= 308) && (rMid >= 0.74 - 0.12 * Math.sin(((degMid - 232) / 76) * Math.PI));
+        const lashRay = (degMid >= 78 && degMid <= 102) && (rMid >= 0.36 && rMid <= 0.88) && (Math.sin(degMid * 1.9 + rMid * 9.0) > 0.52);
+        const specularGlint = (degMid >= 196 && degMid <= 214) && (rMid >= 0.22 && rMid <= 0.46);
+
+        if (specularGlint) return { occluded: true, type: 'Reflejo especular (inpaint / excl.)', weight: 0.0 };
+        if (lashRay) return { occluded: true, type: 'Pestaña / oclusión radial', weight: 0.0 };
+        if (upperLid) return { occluded: true, type: 'Párpado superior (máscara = 0)', weight: 0.0 };
+        if (lowerLid) return { occluded: true, type: 'Párpado inferior (máscara = 0)', weight: 0.0 };
+        return { occluded: false, type: 'Estroma válido (máscara = 1)', weight: 1.0 };
+      }
+
+      function drawPolarMorph() {
+        if (!demoOpen) return;
+        const { ctx, w, h } = setupCanvas(cPolar);
+        ctx.clearRect(0, 0, w, h);
+
+        const u = Math.min(1, Math.max(0, morphT));
+        const easeU = u * u * (3 - 2 * u);
+
+        const stripW = Math.min(w * 0.76, 980);
+        const stripH = Math.min(h * 0.54, 290);
+        const stripLeft = (w - stripW) * 0.5;
+        const stripTop = (h - stripH) * 0.52;
+        polarStripBox = { x: stripLeft, y: stripTop, w: stripW, h: stripH };
+
+        const ringCx = w * 0.5;
+        const ringCy = h * 0.52;
+        const ringRMax = Math.min(w, h) * 0.355;
+        const ringRPup = ringRMax * 0.31;
+
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '800 22px "Plus Jakarta Sans", sans-serif';
+        ctx.textAlign = 'center';
+        const stateTitle = easeU < 0.15
+          ? 'Anillo Circular Daugman (r ∈ [0.32, 0.96], θ ∈ [0°, 360°))'
+          : (easeU > 0.85 ? 'Tira Polar Normalizada (128 × 512) · Corte θ en 0°/360°' : 'Mapeo Continuo Anillo ↔ Tira Polar (Padding Circular θ)');
+        ctx.fillText(stateTitle, w * 0.5, 26);
+
+        function mapPoint(thetaFrac, radFrac) {
+          const ang = -Math.PI * 0.5 + thetaFrac * Math.PI * 2;
+          const rRing = ringRPup + radFrac * (ringRMax - ringRPup);
+          const xRing = ringCx + Math.cos(ang) * rRing;
+          const yRing = ringCy + Math.sin(ang) * rRing;
+
+          const xRect = stripLeft + thetaFrac * stripW;
+          const yRect = stripTop + radFrac * stripH;
+
+          return {
+            x: xRing + (xRect - xRing) * easeU,
+            y: yRing + (yRect - yRing) * easeU
+          };
+        }
+
+        const cols = 128;
+        const rows = 20;
+        const halfTex = texSize * 0.5;
+        const rTexPup = halfTex * 0.256;
+        const rTexLimb = halfTex * 0.788;
+        let validCells = 0;
+        const totalCells = cols * rows;
+
+        for (let i = 0; i < cols; i++) {
+          const t0 = i / cols;
+          const t1 = (i + 1) / cols;
+          const tMid = (i + 0.5) / cols;
+          const degMid = tMid * 360;
+          const angTex = -Math.PI * 0.5 + tMid * Math.PI * 2;
+
+          for (let j = 0; j < rows; j++) {
+            const r0 = j / rows;
+            const r1 = (j + 1) / rows;
+            const rMid = (j + 0.5) / rows;
+            const p00 = mapPoint(t0, r0);
+            const p10 = mapPoint(t1, r0);
+            const p11 = mapPoint(t1, r1);
+            const p01 = mapPoint(t0, r1);
+
+            const cellMask = classifyPolarCell(degMid, rMid);
+            if (!cellMask.occluded) validCells += 1;
+
+            let rCol = 110, gCol = 155, bCol = 185;
+            if (irisSampleData) {
+              const radTex = rTexPup + rMid * (rTexLimb - rTexPup);
+              const sx = Math.min(texSize - 1, Math.max(0, Math.round(halfTex + Math.cos(angTex) * radTex)));
+              const sy = Math.min(texSize - 1, Math.max(0, Math.round(halfTex + Math.sin(angTex) * radTex)));
+              const pIdx = (sy * texSize + sx) * 4;
+              rCol = irisSampleData[pIdx];
+              gCol = irisSampleData[pIdx + 1];
+              bCol = irisSampleData[pIdx + 2];
+            }
+
+            if (showPolarGrad && !cellMask.occluded) {
+              const gradFactor = 0.65 + 0.35 * Math.sin(rMid * Math.PI);
+              rCol = Math.min(255, Math.round(rCol * 0.72 + 25 * gradFactor));
+              gCol = Math.min(255, Math.round(gCol * 0.85 + 75 * (1 - rMid)));
+              bCol = Math.min(255, Math.round(bCol * 0.65 + 115 * rMid));
+            }
+
+            ctx.beginPath();
+            ctx.moveTo(p00.x, p00.y);
+            ctx.lineTo(p10.x, p10.y);
+            ctx.lineTo(p11.x, p11.y);
+            ctx.lineTo(p01.x, p01.y);
+            ctx.closePath();
+
+            if (cellMask.occluded) {
+              ctx.fillStyle = `rgb(${Math.min(255, Math.round(rCol * 0.38 + 185))}, ${Math.round(gCol * 0.38 + 68)}, ${Math.round(bCol * 0.32 + 24)})`;
+            } else {
+              ctx.fillStyle = `rgb(${rCol}, ${gCol}, ${bCol})`;
+            }
+            ctx.fill();
+          }
+        }
+
+        // 8 sectores angulares de pooling (45° cada uno) + etiqueta técnica
+        if (showPolarSectors) {
+          ctx.save();
+          ctx.font = '800 13px "Plus Jakarta Sans", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          for (let s = 0; s < 8; s++) {
+            const sFrac = s / 8;
+            const sMidFrac = (s + 0.5) / 8;
+            const pA = mapPoint(sFrac, 0);
+            const pB = mapPoint(sFrac, 1);
+            ctx.strokeStyle = 'rgba(2, 132, 199, 0.58)';
+            ctx.lineWidth = 1.6;
+            ctx.setLineDash([4, 4]);
+            ctx.beginPath();
+            ctx.moveTo(pA.x, pA.y);
+            ctx.lineTo(pB.x, pB.y);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            const pLbl = mapPoint(sMidFrac, 0.5);
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+            ctx.beginPath();
+            ctx.roundRect(pLbl.x - 14, pLbl.y - 10, 28, 20, 6);
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.fillText(`S${s + 1}`, pLbl.x, pLbl.y + 0.5);
+          }
+          ctx.restore();
+        }
+
+        // Líneas de costura 0° / 360° (circular wrap)
+        const seamStartIn = mapPoint(0, 0);
+        const seamStartOut = mapPoint(0, 1);
+        const seamEndIn = mapPoint(1, 0);
+        const seamEndOut = mapPoint(1, 1);
+        ctx.save();
+        ctx.strokeStyle = '#0284c7';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(seamStartIn.x, seamStartIn.y);
+        ctx.lineTo(seamStartOut.x, seamStartOut.y);
+        ctx.moveTo(seamEndIn.x, seamEndIn.y);
+        ctx.lineTo(seamEndOut.x, seamEndOut.y);
+        ctx.stroke();
+        ctx.restore();
+
+        if (easeU < 0.75) {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, 1 - easeU * 1.45);
+          ctx.fillStyle = '#07090d';
+          ctx.beginPath();
+          ctx.arc(ringCx, ringCy, ringRPup * 0.99, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Línea activa de barrido θ
+        const tCur = degAngle / 360;
+        const cIn = mapPoint(tCur, 0);
+        const cOut = mapPoint(tCur, 1);
+        ctx.strokeStyle = '#ea580c';
+        ctx.lineWidth = 3.8;
+        ctx.beginPath();
+        ctx.moveTo(cIn.x, cIn.y);
+        ctx.lineTo(cOut.x, cOut.y);
+        ctx.stroke();
+
+        // Cotas radiales y angulares en estado desenrollado o mixto
+        if (easeU > 0.35) {
+          ctx.save();
+          ctx.globalAlpha = Math.min(1, (easeU - 0.35) / 0.45);
+          ctx.fillStyle = '#334155';
+          ctx.font = '800 14px "Plus Jakarta Sans", sans-serif';
+          ctx.textAlign = 'right';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('r=0.32 (pupila)', stripLeft - 10, stripTop + 8);
+          ctx.fillText('r=0.96 (limbo)', stripLeft - 10, stripTop + stripH - 8);
+
+          ctx.fillStyle = '#475569';
+          ctx.font = '700 17px "Plus Jakarta Sans", sans-serif';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'top';
+          ctx.fillText('θ = 0° (costura wrap)', stripLeft, stripTop + stripH + 14);
+          ctx.textAlign = 'center';
+          ctx.fillText('θ = 180°', stripLeft + stripW * 0.5, stripTop + stripH + 14);
+          ctx.textAlign = 'right';
+          ctx.fillText('θ = 360° (arrastra para barrer θ)', stripLeft + stripW, stripTop + stripH + 14);
+          ctx.restore();
+        }
+
+        const covPct = (validCells / totalCells) * 100;
+        morphPctVal.textContent = `${Math.round(easeU * 100)}%`;
+        polarDegVal.textContent = `${Math.round(degAngle)}°`;
+        polarCovVal.textContent = `Tejido útil: ${covPct.toFixed(1)}%`;
+        polarCovVal.style.color = covPct >= 35 ? '#0d9488' : '#ea580c';
+      }
+
+      cPolar.addEventListener('mousemove', e => {
+        if (draggingPolar) return;
+        const r = cPolar.getBoundingClientRect();
+        const mx = e.clientX - r.left, my = e.clientY - r.top;
+        if (mx >= polarStripBox.x && mx <= polarStripBox.x + polarStripBox.w && my >= polarStripBox.y && my <= polarStripBox.y + polarStripBox.h) {
+          const tFrac = Math.min(0.999, Math.max(0, (mx - polarStripBox.x) / polarStripBox.w));
+          const rFrac = Math.min(0.999, Math.max(0, (my - polarStripBox.y) / polarStripBox.h));
+          const degH = Math.round(tFrac * 360);
+          const secH = Math.min(8, Math.floor(tFrac * 8) + 1);
+          const infoH = classifyPolarCell(degH, rFrac);
+          const rNormVal = (0.32 + rFrac * (0.96 - 0.32)).toFixed(2);
+          moveTip(
+            e.clientX,
+            e.clientY,
+            `θ = ${degH}° (Sector S${secH}/8) · r_norm = ${rNormVal}<br>${infoH.type} · Peso pooling: ${infoH.weight.toFixed(1)}`
+          );
+        } else {
+          hideTip();
+        }
+      });
+      cPolar.addEventListener('mouseleave', hideTip);
+
+      btnPolarPlay.addEventListener('click', () => {
+        polarAuto = !polarAuto;
+        btnPolarPlay.textContent = polarAuto ? '⏸ Pausar bucle' : '▶ Reanudar bucle';
+      });
+
+      polarMorphRange.addEventListener('input', () => {
+        polarAuto = false;
+        btnPolarPlay.textContent = '▶ Reanudar bucle';
+        morphT = Number(polarMorphRange.value) / 100;
+        drawPolarMorph();
+      });
+
+      polarRange.addEventListener('input', () => {
+        polarAuto = false;
+        btnPolarPlay.textContent = '▶ Reanudar bucle';
+        degAngle = Number(polarRange.value);
+        drawPolarMorph();
+      });
+
+      cPolar.addEventListener('mousedown', e => {
+        const r = cPolar.getBoundingClientRect();
+        const mx = e.clientX - r.left, my = e.clientY - r.top;
+        if (mx >= polarStripBox.x && mx <= polarStripBox.x + polarStripBox.w && my >= polarStripBox.y - 16 && my <= polarStripBox.y + polarStripBox.h + 16) {
+          draggingPolar = true;
+          polarAuto = false;
+          btnPolarPlay.textContent = '▶ Reanudar bucle';
+          const ratio = Math.min(1, Math.max(0, (mx - polarStripBox.x) / polarStripBox.w));
+          degAngle = Math.round(ratio * 360);
+          polarRange.value = degAngle;
+          drawPolarMorph();
+        }
+      });
+
+      window.addEventListener('mousemove', e => {
+        if (!draggingPolar) return;
+        const r = cPolar.getBoundingClientRect();
+        const mx = e.clientX - r.left;
+        const ratio = Math.min(1, Math.max(0, (mx - polarStripBox.x) / polarStripBox.w));
+        degAngle = Math.round(ratio * 360);
+        polarRange.value = degAngle;
+        drawPolarMorph();
+      });
+
+      window.addEventListener('mouseup', () => {
+        draggingPolar = false;
+      });
+
+      setInterval(() => {
+        if (demoOpen && polarAuto) {
+          loopClock += 0.024;
+          morphT = 0.5 - 0.5 * Math.cos(loopClock);
+          degAngle = (degAngle + 2.2) % 361;
+          polarMorphRange.value = (morphT * 100).toFixed(1);
+          polarRange.value = Math.round(degAngle);
+          drawPolarMorph();
+        }
+      }, 45);
+
+      const cNet = document.getElementById('canvasNet');
+      const netDetailMsg = document.getElementById('netDetailMsg');
+      const btnNetSignal = document.getElementById('btnNetSignal');
+
+      const netLayers = [
+        {
+          title: 'Entrada Polar',
+          dim: '1 × 128 × 512',
+          op: 'Norm. r ∈ [0.32, 0.96], θ ∈ [0, 2π)',
+          receptive: 'RF: 1 px polar',
+          info: 'Entrada Polar (1×128×512): tira polar con máscara binaria de validez',
+          color: '#0284c7',
+          nodes: 5,
+          unitSpecs: [
+            'Canal r_0..r_25 (borde pupilar interno, alta frecuencia)',
+            'Canal r_26..r_57 (collarette y criptas ciliares)',
+            'Canal r_58..r_89 (estroma medio y surcos radiales)',
+            'Canal r_90..r_127 (borde limbal externo y esclerótica)',
+            'Máscara M ∈ {0,1}^{128×512} (exclusión párpados/pestañas)'
+          ]
+        },
+        {
+          title: 'Conv Circular',
+          dim: '64 × 64 × 256',
+          op: 'Conv2d circ. k=3, stride=2',
+          receptive: 'RF: 5×5 + wrap θ',
+          info: 'Conv Circular (64×64×256): padding circular horizontal 0°↔360°',
+          color: '#0369a1',
+          nodes: 6,
+          unitSpecs: [
+            'Filtro wrap-θ 0°↔360° (continuidad angular sin costura)',
+            'Detector de micro-criptas y fosetas radiales',
+            'Gradiente radial pupila→limbo (normalización local)',
+            'Supresor de bordes de máscara en oclusión palpebral',
+            'Extractor de textura estromal multi-escala',
+            'Mapa de pesos de validez propagado (M_64×256)'
+          ]
+        },
+        {
+          title: 'ResNet-34',
+          dim: '512 × 4 × 16',
+          op: '4 etapas res. + ReLU + BN',
+          receptive: 'RF: ~49×49 polar',
+          info: 'ResNet-34 (512×4×16): bloques residuales que extraen criptas y fibras',
+          color: '#0d9488',
+          nodes: 7,
+          unitSpecs: [
+            'Sub-espacio θ ∈ [0°, 51°) · Sector angular #1',
+            'Sub-espacio θ ∈ [51°, 103°) · Sector angular #2',
+            'Sub-espacio θ ∈ [103°, 154°) · Sector angular #3',
+            'Sub-espacio θ ∈ [154°, 206°) · Sector angular #4',
+            'Sub-espacio θ ∈ [206°, 257°) · Sector angular #5',
+            'Sub-espacio θ ∈ [257°, 309°) · Sector angular #6',
+            'Sub-espacio θ ∈ [309°, 360°) · Sectores #7–#8 (oclusión)'
+          ]
+        },
+        {
+          title: 'Pooling 8x',
+          dim: '512 × (1 + 8)',
+          op: 'MaskedAvgPool global + 8θ',
+          receptive: 'Cobertura cov_valid ≥ 35%',
+          info: 'Pooling Enmascarado: promedio global y en 8 sectores válidos',
+          color: '#f97316',
+          nodes: 5,
+          unitSpecs: [
+            'Descriptor global Σ(x·m)/Σ(m) sobre tejido sano',
+            'Agregación sectorial 8-bins con peso por cobertura',
+            'Compensación de asimetría palpebral (diff_cov)',
+            'Normalización de varianza local por canal (512-D)',
+            'Alineación multi-shift [-32..+32] px en θ'
+          ]
+        },
+        {
+          title: 'ArcFace 256-D',
+          dim: '256 (L2 norm)',
+          op: 'cos(θ_y + m) · s, s=64, m=0.30',
+          receptive: 'Hiperesfera S^{255}',
+          info: 'ArcFace 256-D: embedding normalizado con margen angular entre clases',
+          color: '#d97706',
+          nodes: 4,
+          unitSpecs: [
+            'Proyección lineal 512×9 → 256-D + norma L2 (||z||₂ = 1)',
+            'Margen angular aditivo m=0.30 rad en clase genuina',
+            'Escala hiperesférica s=64 para separación inter-clase',
+            'Comparación 1:1 por similitud coseno (umbral 0.6068)'
+          ]
+        }
+      ];
+
+      let selectedNetLayer = 2;
+      let wavePhase = 0;
+      let netAnimating = true;
+      let netNodeHits = [];
+
+      function drawNet() {
+        const { ctx, w, h, isFs } = setupCanvas(cNet);
+        ctx.clearRect(0, 0, w, h);
+        netNodeHits = [];
+
+        const scaleF = isFs ? 1.55 : 1.12;
+        const padX = Math.max(64, w * 0.088);
+        const spanX = (w - padX * 2) / (netLayers.length - 1);
+        const maxColW = Math.max(96, spanX * 0.88);
+        const topHeadY = isFs ? 26 : 19;
+        const graphTop = isFs ? 124 : 96;
+        const graphBot = h - (isFs ? 48 : 36);
+
+        function setFitFont(text, maxW, basePx, minPx, weight) {
+          let sz = Math.round(basePx * scaleF);
+          const minAllowed = Math.max(10, Math.round(minPx));
+          while (sz > minAllowed) {
+            ctx.font = `${weight} ${sz}px "Plus Jakarta Sans", sans-serif`;
+            if (ctx.measureText(text).width <= maxW) return sz;
+            sz -= 1;
+          }
+          ctx.font = `${weight} ${minAllowed}px "Plus Jakarta Sans", sans-serif`;
+          return minAllowed;
+        }
+
+        function splitTwoLines(text, maxW, basePx, minPx, weight) {
+          const sz = Math.round(basePx * scaleF);
+          ctx.font = `${weight} ${sz}px "Plus Jakarta Sans", sans-serif`;
+          if (ctx.measureText(text).width <= maxW) {
+            return { lines: [text], fontSize: sz };
+          }
+          const words = text.split(' ');
+          if (words.length > 1) {
+            let bestSplit = null;
+            let bestMaxW = Infinity;
+            for (let i = 1; i < words.length; i++) {
+              const l1 = words.slice(0, i).join(' ');
+              const l2 = words.slice(i).join(' ');
+              const wMax = Math.max(ctx.measureText(l1).width, ctx.measureText(l2).width);
+              if (wMax < bestMaxW) {
+                bestMaxW = wMax;
+                bestSplit = [l1, l2];
+              }
+            }
+            if (bestSplit) {
+              const fitSz = Math.min(
+                setFitFont(bestSplit[0], maxW, basePx, minPx, weight),
+                setFitFont(bestSplit[1], maxW, basePx, minPx, weight)
+              );
+              ctx.font = `${weight} ${fitSz}px "Plus Jakarta Sans", sans-serif`;
+              return { lines: bestSplit, fontSize: fitSz };
+            }
+          }
+          const singleSz = setFitFont(text, maxW, basePx, minPx, weight);
+          return { lines: [text], fontSize: singleSz };
+        }
+
+        const coords = netLayers.map((ly, li) => {
+          const x = padX + li * spanX;
+          const pts = [];
+          for (let k = 0; k < ly.nodes; k++) {
+            const frac = ly.nodes === 1 ? 0.5 : k / (ly.nodes - 1);
+            const y = graphTop + frac * (graphBot - graphTop);
+            pts.push({ x, y });
+          }
+          return pts;
+        });
+
+        for (let li = 0; li < coords.length - 1; li++) {
+          const colA = coords[li];
+          const colB = coords[li + 1];
+          const cA = netLayers[li].color;
+
+          colA.forEach((pA, iA) => {
+            colB.forEach((pB, iB) => {
+              const weightMod = Math.abs(Math.sin((iA + 1) * 2.1 + (iB + 1) * 1.7));
+              const isHighlighted = li === selectedNetLayer || li + 1 === selectedNetLayer;
+
+              ctx.strokeStyle = isHighlighted
+                ? `rgba(2, 132, 199, ${0.16 + weightMod * 0.24})`
+                : `rgba(148, 163, 184, ${0.15 + weightMod * 0.16})`;
+              ctx.lineWidth = (isHighlighted ? 1.6 : 1.1) * scaleF;
+
+              const cpX = (pA.x + pB.x) * 0.5;
+              ctx.beginPath();
+              ctx.moveTo(pA.x, pA.y);
+              ctx.bezierCurveTo(cpX, pA.y, cpX, pB.y, pB.x, pB.y);
+              ctx.stroke();
+
+              if (netAnimating && (iA + iB) % 2 === 0) {
+                const segT = (wavePhase - li);
+                if (segT >= 0 && segT <= 1) {
+                  const u = segT;
+                  const inv = 1 - u;
+                  const bx = inv * inv * inv * pA.x + 3 * inv * inv * u * cpX + 3 * inv * u * u * cpX + u * u * u * pB.x;
+                  const by = inv * inv * inv * pA.y + 3 * inv * inv * u * pA.y + 3 * inv * u * u * pB.y + u * u * u * pB.y;
+                  ctx.fillStyle = li >= 3 ? '#f97316' : cA;
+                  ctx.beginPath();
+                  ctx.arc(bx, by, 3.0 * scaleF, 0, Math.PI * 2);
+                  ctx.fill();
+                }
+              }
+            });
+          });
+        }
+
+        netLayers.forEach((ly, li) => {
+          const x = padX + li * spanX;
+          const isSel = li === selectedNetLayer;
+
+          ctx.textAlign = 'center';
+          ctx.fillStyle = isSel ? '#0f172a' : '#334155';
+          const titleSz = setFitFont(ly.title, maxColW, isSel ? 15 : 14, 11, '900');
+          ctx.fillText(ly.title, x, topHeadY);
+
+          ctx.fillStyle = ly.color;
+          const dimY = topHeadY + titleSz + 4;
+          const dimSz = setFitFont(ly.dim, maxColW, 13.5, 10.5, '800');
+          ctx.fillText(ly.dim, x, dimY);
+
+          ctx.fillStyle = '#334155';
+          const opStartY = dimY + dimSz + 3;
+          const opInfo = splitTwoLines(ly.op, maxColW, 11.2, 9.5, '700');
+          opInfo.lines.forEach((ln, idxLn) => {
+            ctx.fillText(ln, x, opStartY + idxLn * (opInfo.fontSize + 2));
+          });
+
+          if (isSel) {
+            const barY = opStartY + opInfo.lines.length * (opInfo.fontSize + 2) + 2;
+            ctx.fillStyle = ly.color;
+            ctx.beginPath();
+            ctx.roundRect(x - 22 * scaleF * 0.8, barY, 44 * scaleF * 0.8, 3.5, 2);
+            ctx.fill();
+          }
+
+          ctx.fillStyle = '#475569';
+          setFitFont(ly.receptive, maxColW, 11.5, 9.5, '700');
+          ctx.fillText(ly.receptive, x, h - (isFs ? 14 : 10));
+
+          const distWave = Math.abs(wavePhase - li);
+          const pulseBoost = netAnimating ? Math.max(0, 1 - distWave * 1.4) : 0;
+
+          coords[li].forEach((pt, ni) => {
+            const baseR = (isSel ? 8.8 : 7.2) * scaleF;
+            const rNode = baseR + pulseBoost * 2.2 * scaleF;
+
+            if (isSel || pulseBoost > 0.25) {
+              ctx.fillStyle = ly.color;
+              ctx.globalAlpha = 0.14 + pulseBoost * 0.18;
+              ctx.beginPath();
+              ctx.arc(pt.x, pt.y, rNode + 5 * scaleF, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.globalAlpha = 1;
+            }
+
+            ctx.fillStyle = '#ffffff';
+            ctx.strokeStyle = ly.color;
+            ctx.lineWidth = (isSel ? 2.6 : 2.0) * scaleF;
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, rNode, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = ly.color;
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, (3.0 + pulseBoost * 1.3) * scaleF, 0, Math.PI * 2);
+            ctx.fill();
+
+            const specTxt = (ly.unitSpecs && ly.unitSpecs[ni]) ? ly.unitSpecs[ni] : `Unidad #${ni + 1}`;
+            netNodeHits.push({ x: pt.x, y: pt.y, r: rNode + 10, li, ni, info: ly.info, specTxt });
+          });
+        });
+      }
+
+      cNet.addEventListener('click', e => {
+        const r = cNet.getBoundingClientRect();
+        const mx = e.clientX - r.left, my = e.clientY - r.top;
+        const hit = netNodeHits.find(nd => Math.hypot(mx - nd.x, my - nd.y) <= nd.r);
+        if (hit) {
+          selectedNetLayer = hit.li;
+          netDetailMsg.textContent = `${hit.info} · ${hit.specTxt}`;
+          drawNet();
+        }
+      });
+
+      cNet.addEventListener('mousemove', e => {
+        const r = cNet.getBoundingClientRect();
+        const mx = e.clientX - r.left, my = e.clientY - r.top;
+        const hit = netNodeHits.find(nd => Math.hypot(mx - nd.x, my - nd.y) <= nd.r);
+        if (hit) {
+          moveTip(
+            e.clientX,
+            e.clientY,
+            `${hit.info}<div style="margin-top:0.55rem;padding-top:0.45rem;border-top:1px solid rgba(148,163,184,0.35);color:#bae6fd;font-size:0.92em;">Unidad #${hit.ni + 1} · ${hit.specTxt}</div>`
+          );
+        } else {
+          hideTip();
+        }
+      });
+      cNet.addEventListener('mouseleave', hideTip);
+
+      btnNetSignal.addEventListener('click', () => {
+        netAnimating = !netAnimating;
+        btnNetSignal.textContent = netAnimating ? '⏸ Pausar flujo' : '▶ Reanudar flujo';
+      });
+
+      setInterval(() => {
+        if (netAnimating && (activeSlideIdx === 4 || expandedChartShell)) {
+          wavePhase = (wavePhase + 0.045) % (netLayers.length - 0.15);
+          drawNet();
+        }
+      }, 35);
+
+      const cDist = document.getElementById('canvasDist');
+      const distRange = document.getElementById('distRange');
+      const distThreshMsg = document.getElementById('distThreshMsg');
+      const btnDistReset = document.getElementById('btnDistReset');
+      let threshVal = 0.6068;
+      const showCurve = { gen: true, imp: true };
+
+      document.querySelectorAll('[data-curve]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const c = btn.getAttribute('data-curve');
+          showCurve[c] = !showCurve[c];
+          btn.classList.toggle('on', showCurve[c]);
+          drawDist();
+        });
+      });
+
+      function drawDist() {
+        const { ctx, w, h, isFs } = setupCanvas(cDist);
+        ctx.clearRect(0, 0, w, h);
+        const scaleF = isFs ? 1.85 : 1.38;
+        const tickSz = Math.round(17.5 * scaleF);
+        const lblSz = Math.round(19 * scaleF);
+        const padL = 58 * scaleF * 0.9, padR = 34, padT = 38 * scaleF * 0.9, padB = Math.max(56, lblSz * 3.1);
+        const pw = Math.max(120, w - padL - padR);
+        const ph = Math.max(100, h - padT - padB);
+        const xMin = -0.15, xMax = 1.0;
+
+        const toX = v => padL + ((v - xMin) / (xMax - xMin)) * pw;
+        const toY = d => padT + ph - d * (ph * 0.85);
+
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 1.6 * scaleF;
+        ctx.beginPath();
+        ctx.moveTo(padL, padT + ph);
+        ctx.lineTo(padL + pw, padT + ph);
+        ctx.stroke();
+
+        ctx.fillStyle = '#334155';
+        ctx.font = `800 ${tickSz}px "Plus Jakarta Sans", sans-serif`;
+        ctx.textAlign = 'center';
+        [-0.1, 0.0, 0.25, 0.5, 0.75, 1.0].forEach(tk => {
+          const txk = toX(tk);
+          ctx.fillText(tk.toFixed(1), txk, padT + ph + tickSz * 1.05);
+        });
+
+        if (showCurve.imp) {
+          ctx.beginPath();
+          for (let i = 0; i <= 200; i++) {
+            const xv = xMin + (i / 200) * (xMax - xMin);
+            const yv = Math.exp(-0.5 * ((xv - 0.14) / 0.11) ** 2);
+            const px = toX(xv), py = toY(yv);
+            if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          ctx.lineTo(toX(xMax), padT + ph);
+          ctx.lineTo(toX(xMin), padT + ph);
+          ctx.closePath();
+          ctx.fillStyle = 'rgba(225, 29, 72, 0.22)';
+          ctx.fill();
+          ctx.strokeStyle = '#e11d48';
+          ctx.lineWidth = 2.4 * scaleF;
+          ctx.stroke();
+        }
+
+        if (showCurve.gen) {
+          ctx.beginPath();
+          for (let i = 0; i <= 200; i++) {
+            const xv = xMin + (i / 200) * (xMax - xMin);
+            const yv = Math.exp(-0.5 * ((xv - 0.78) / 0.12) ** 2);
+            const px = toX(xv), py = toY(yv);
+            if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          ctx.lineTo(toX(xMax), padT + ph);
+          ctx.lineTo(toX(xMin), padT + ph);
+          ctx.closePath();
+          ctx.fillStyle = 'rgba(2, 132, 199, 0.24)';
+          ctx.fill();
+          ctx.strokeStyle = '#0284c7';
+          ctx.lineWidth = 2.4 * scaleF;
+          ctx.stroke();
+        }
+
+        const tx = toX(threshVal);
+        ctx.beginPath();
+        ctx.moveTo(tx, padT);
+        ctx.lineTo(tx, padT + ph);
+        ctx.strokeStyle = '#f97316';
+        ctx.lineWidth = 2.8 * scaleF;
+        ctx.setLineDash([7, 5]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = '#ea580c';
+        ctx.font = `800 ${lblSz}px "Plus Jakarta Sans", sans-serif`;
+        ctx.textAlign = threshVal > 0.78 ? 'right' : 'left';
+        ctx.fillText(`Umbral ${threshVal.toFixed(4)}`, tx + (threshVal > 0.78 ? -10 : 10), padT + lblSz * 0.95);
+
+        ctx.fillStyle = '#0f172a';
+        ctx.font = `800 ${lblSz}px "Plus Jakarta Sans", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillText('Similitud coseno', padL + pw / 2, padT + ph + tickSz * 2.25);
+      }
+
+      distRange.addEventListener('input', () => {
+        threshVal = Number(distRange.value);
+        distThreshMsg.textContent = `Umbral: ${threshVal.toFixed(4)} (FAR ≤ 0.01%: 0.6068)`;
+        drawDist();
+      });
+
+      btnDistReset.addEventListener('click', () => {
+        threshVal = 0.6068;
+        distRange.value = threshVal;
+        distThreshMsg.textContent = 'Umbral: 0.6068 (FAR ≤ 0.01%)';
+        drawDist();
+      });
+
+      cDist.addEventListener('mousemove', e => {
+        const r = cDist.getBoundingClientRect();
+        const mx = e.clientX - r.left;
+        const padL = 48, pw = r.width - padL - 26;
+        const sim = -0.15 + ((mx - padL) / Math.max(1, pw)) * 1.15;
+        if (sim >= -0.15 && sim <= 1.0) {
+          const gD = Math.exp(-0.5 * ((sim - 0.78) / 0.12) ** 2);
+          const iD = Math.exp(-0.5 * ((sim - 0.14) / 0.11) ** 2);
+          moveTip(e.clientX, e.clientY, `Similitud: ${sim.toFixed(3)} · Umbral: ${threshVal.toFixed(4)}<br>Genuinos dens.: ${gD.toFixed(2)} · Impostores dens.: ${iD.toFixed(2)}`);
+        }
+      });
+      cDist.addEventListener('mouseleave', hideTip);
+
+      const cIter = document.getElementById('canvasIter');
+      const iterMsg = document.getElementById('iterMsg');
+      const iterSpecs = {
+        auc: {
+          title: 'AUC-ROC (más alto es mejor)',
+          vals: [0.97524, 0.97098, 0.99629],
+          minV: 0.96, maxV: 1.002,
+          ticks: ['0.96', '0.98', '1.00'],
+          tickFracs: [0, 0.5, 0.952],
+          fmt: v => v.toFixed(5)
+        },
+        eer: {
+          title: 'EER % (más bajo es mejor)',
+          vals: [7.28, 7.66, 2.89],
+          minV: 0, maxV: 9.2,
+          ticks: ['0%', '4.6%', '9.2%'],
+          tickFracs: [0, 0.5, 1.0],
+          fmt: v => v.toFixed(2) + '%'
+        },
+        frr: {
+          title: 'FRR @ FAR ≤ 0.01% (más bajo es mejor)',
+          vals: [24.04, 20.92, 20.13],
+          minV: 0, maxV: 28,
+          ticks: ['0%', '14%', '28%'],
+          tickFracs: [0, 0.5, 1.0],
+          fmt: v => v.toFixed(2) + '%'
+        }
+      };
+      const iterNames = ['8 sectores', 'Asimétrico', 'IrisUNet'];
+      const iterFullNames = ['8 sectores + oclusión', 'Pares asimétricos', 'IrisUNet + Norm. local'];
+      const iterColors = ['#0284c7', '#f97316', '#0d9488'];
+      let curIterMetric = 'auc';
+      const showIterBar = [true, true, true];
+      let iterHitBars = [];
+
+      document.querySelectorAll('[data-m]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('[data-m]').forEach(b => b.classList.remove('on'));
+          btn.classList.add('on');
+          curIterMetric = btn.getAttribute('data-m');
+          iterMsg.textContent = iterSpecs[curIterMetric].title;
+          drawIter();
+        });
+      });
+
+      document.querySelectorAll('[data-sbar]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.getAttribute('data-sbar'));
+          showIterBar[idx] = !showIterBar[idx];
+          btn.classList.toggle('on', showIterBar[idx]);
+          drawIter();
+        });
+      });
+
+      function drawIter() {
+        const { ctx, w, h, isFs } = setupCanvas(cIter);
+        ctx.clearRect(0, 0, w, h);
+        iterHitBars = [];
+
+        const scaleF = isFs ? 1.85 : 1.38;
+        const yTickSz = Math.round(17.5 * scaleF);
+        const valSz = Math.round(20.5 * scaleF);
+        const xLblSz = Math.round(18.5 * scaleF);
+        const spec = iterSpecs[curIterMetric];
+        const padL = Math.max(76, 68 * scaleF), padR = 28, padT = Math.max(40, valSz * 1.65), padB = Math.max(46, xLblSz * 2.1);
+        const pw = Math.max(120, w - padL - padR);
+        const ph = Math.max(100, h - padT - padB);
+
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 1.6 * scaleF;
+        ctx.beginPath();
+        ctx.moveTo(padL, padT);
+        ctx.lineTo(padL, padT + ph);
+        ctx.lineTo(padL + pw, padT + ph);
+        ctx.stroke();
+
+        ctx.fillStyle = '#334155';
+        ctx.font = `800 ${yTickSz}px "Plus Jakarta Sans", sans-serif`;
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        spec.ticks.forEach((tLbl, idx) => {
+          const ty = padT + ph - spec.tickFracs[idx] * ph;
+          ctx.fillText(tLbl, padL - 12, ty);
+        });
+
+        const activeIndices = [0, 1, 2].filter(i => showIterBar[i]);
+        if (activeIndices.length === 0) return;
+
+        const slotW = pw / activeIndices.length;
+        activeIndices.forEach((origIdx, pos) => {
+          const val = spec.vals[origIdx];
+          const ratio = Math.max(0.08, (val - spec.minV) / (spec.maxV - spec.minV));
+          const bh = ratio * ph;
+          const bw = Math.min(185 * scaleF * 0.82, slotW * 0.62);
+          const bx = padL + pos * slotW + (slotW - bw) / 2;
+          const by = padT + ph - bh;
+
+          ctx.fillStyle = iterColors[origIdx];
+          ctx.beginPath();
+          ctx.roundRect(bx, by, bw, bh, 11);
+          ctx.fill();
+
+          ctx.fillStyle = '#0f172a';
+          ctx.font = `900 ${valSz}px "Plus Jakarta Sans", sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'bottom';
+          ctx.fillText(spec.fmt(val), bx + bw / 2, by - 7 * scaleF * 0.85);
+
+          ctx.fillStyle = '#1e293b';
+          ctx.font = `800 ${xLblSz}px "Plus Jakarta Sans", sans-serif`;
+          ctx.textBaseline = 'top';
+          ctx.fillText(iterNames[origIdx], bx + bw / 2, padT + ph + 10 * scaleF * 0.85);
+
+          iterHitBars.push({ x: bx, y: by, w: bw, h: bh, tip: `${iterFullNames[origIdx]} · ${spec.fmt(val)}` });
+        });
+      }
+
+      cIter.addEventListener('mousemove', e => {
+        const r = cIter.getBoundingClientRect();
+        const mx = e.clientX - r.left, my = e.clientY - r.top;
+        const hit = iterHitBars.find(b => mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.h);
+        if (hit) moveTip(e.clientX, e.clientY, hit.tip); else hideTip();
+      });
+      cIter.addEventListener('mouseleave', hideTip);
+
+      const cEpochs = document.getElementById('canvasEpochs');
+      const epRange = document.getElementById('epRange');
+      const epReadout = document.getElementById('epReadout');
+      const btnEpToggle = document.getElementById('btnEpToggle');
+      const btnEpRestart = document.getElementById('btnEpRestart');
+
+      const sTr = [0.41,1.70,4.71,12.12,25.64,41.94,58.14,71.49,79.49,85.56,89.79,93.27,95.14,96.87,98.02,98.91,99.26,99.64,99.75,99.83,99.87,99.90,99.91,99.91,99.91,99.91,99.92,99.91];
+      const sV1 = [0.95,1.60,0.65,3.85,12.25,30.90,2.95,63.05,67.60,73.85,77.60,79.60,82.90,80.15,82.10,86.00,86.00,87.50,87.15,88.05,87.35,87.85,88.50,88.50,88.65,88.55,88.85,88.95];
+      const sV5 = [3.15,6.35,2.60,13.05,29.25,54.55,9.15,79.25,82.65,85.80,88.50,88.95,90.90,89.45,90.65,92.75,92.40,93.10,92.75,93.15,93.25,93.35,93.70,93.45,93.75,93.45,93.75,93.65];
+
+      const seriesVis = { tr: true, v1: true, v5: true };
+      let epExact = 28.0;
+      let epPlaying = false;
+      let lastTs = null;
+      let epochPlotGeom = { padL: 54, pw: 600, padT: 28, ph: 260 };
+
+      document.querySelectorAll('[data-serie]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const k = btn.getAttribute('data-serie');
+          seriesVis[k] = !seriesVis[k];
+          btn.classList.toggle('on', seriesVis[k]);
+          drawEpochs();
+        });
+      });
+
+      function interpSeries(arr, pos) {
+        const clamped = Math.min(28, Math.max(1, pos));
+        const idx0 = Math.floor(clamped) - 1;
+        const idx1 = Math.min(27, idx0 + 1);
+        const frac = clamped - (idx0 + 1);
+        return arr[idx0] + (arr[idx1] - arr[idx0]) * frac;
+      }
+
+      function drawEpochs() {
+        const { ctx, w, h, isFs } = setupCanvas(cEpochs);
+        ctx.clearRect(0, 0, w, h);
+        const scaleF = isFs ? 1.85 : 1.38;
+        const yFontSz = Math.round(17.5 * scaleF);
+        const xFontSz = Math.round(17.5 * scaleF);
+        const padL = Math.max(88, 78 * scaleF);
+        const padR = Math.max(58, 52 * scaleF);
+        const padT = Math.max(20, 18 * scaleF);
+        const padB = Math.max(46, 40 * scaleF);
+        const pw = Math.max(120, w - padL - padR);
+        const ph = Math.max(100, h - padT - padB);
+        epochPlotGeom = { padL, pw, padT, ph };
+
+        const xAt = p => padL + ((p - 1) / 27) * pw;
+        const yAt = v => padT + ph - (v / 102) * ph;
+
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1.25 * scaleF;
+        ctx.textBaseline = 'middle';
+        ctx.font = `800 ${yFontSz}px "Plus Jakarta Sans", sans-serif`;
+        for (let g = 0; g <= 100; g += 25) {
+          const gy = Math.max(padT + 4, Math.min(padT + ph, yAt(g)));
+          ctx.beginPath(); ctx.moveTo(padL, gy); ctx.lineTo(padL + pw, gy); ctx.stroke();
+          ctx.fillStyle = '#334155';
+          ctx.textAlign = 'right';
+          ctx.fillText(g + '%', padL - 12, gy);
+        }
+        ctx.textBaseline = 'alphabetic';
+
+        ctx.fillStyle = '#334155';
+        ctx.font = `800 ${xFontSz}px "Plus Jakarta Sans", sans-serif`;
+        ctx.textAlign = 'center';
+        [1, 7, 14, 21, 28].forEach(epMk => {
+          const lbl = `Ep ${epMk}`;
+          const halfW = ctx.measureText(lbl).width * 0.5 + 4;
+          const rawX = xAt(epMk);
+          const safeX = Math.min(w - halfW, Math.max(halfW, rawX));
+          ctx.fillText(lbl, safeX, padT + ph + xFontSz * 1.15);
+        });
+
+        function drawSmoothCurve(arr, col, isDash) {
+          if (epExact <= 1.0) return;
+          ctx.beginPath();
+          ctx.setLineDash(isDash ? [7, 5] : []);
+          const steps = Math.max(2, Math.floor((epExact - 1) * 12));
+          for (let s = 0; s <= steps; s++) {
+            const p = 1 + (s / steps) * (epExact - 1);
+            const px = xAt(p);
+            const py = yAt(interpSeries(arr, p));
+            if (s === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          const endX = xAt(epExact);
+          const endY = yAt(interpSeries(arr, epExact));
+          ctx.lineTo(endX, endY);
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 2.8 * scaleF;
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.beginPath();
+          ctx.arc(endX, endY, 5.2 * scaleF, 0, Math.PI * 2);
+          ctx.fillStyle = col;
+          ctx.fill();
+        }
+
+        if (seriesVis.tr) drawSmoothCurve(sTr, '#0284c7', false);
+        if (seriesVis.v1) drawSmoothCurve(sV1, '#f97316', false);
+        if (seriesVis.v5) drawSmoothCurve(sV5, '#0d9488', true);
+
+        const curV1 = interpSeries(sV1, epExact);
+        const curV5 = interpSeries(sV5, epExact);
+        epReadout.textContent = `Época ${epExact.toFixed(1)} / 28 · Val Top-1: ${curV1.toFixed(2)}% · Val Top-5: ${curV5.toFixed(2)}%`;
+      }
+
+      function stepFluidEpochs(ts) {
+        if (lastTs !== null && epPlaying) {
+          const dt = Math.min(0.08, (ts - lastTs) / 1000);
+          epExact += dt * 2.2;
+          if (epExact >= 28) {
+            epExact = 28;
+            epPlaying = false;
+            btnEpToggle.textContent = '▶ Reproducir';
+          }
+          epRange.value = epExact.toFixed(1);
+          drawEpochs();
+        }
+        lastTs = ts;
+        requestAnimationFrame(stepFluidEpochs);
+      }
+      requestAnimationFrame(stepFluidEpochs);
+
+      btnEpToggle.addEventListener('click', () => {
+        if (!epPlaying && epExact >= 28) {
+          epExact = 1;
+        }
+        epPlaying = !epPlaying;
+        btnEpToggle.textContent = epPlaying ? '⏸ Parar animación' : '▶ Reproducir';
+      });
+
+      btnEpRestart.addEventListener('click', () => {
+        epExact = 1;
+        epRange.value = 1;
+        epPlaying = true;
+        btnEpToggle.textContent = '⏸ Parar animación';
+        drawEpochs();
+      });
+
+      epRange.addEventListener('input', () => {
+        epPlaying = false;
+        btnEpToggle.textContent = '▶ Reproducir';
+        epExact = Number(epRange.value);
+        drawEpochs();
+      });
+
+      cEpochs.addEventListener('mousemove', e => {
+        const r = cEpochs.getBoundingClientRect();
+        const mx = e.clientX - r.left;
+        const { padL, pw } = epochPlotGeom;
+        const frac = (mx - padL) / Math.max(1, pw);
+        if (frac >= 0 && frac <= 1) {
+          const epNum = Math.min(28, Math.max(1, Math.round(1 + frac * 27)));
+          moveTip(
+            e.clientX,
+            e.clientY,
+            `Época ${epNum}/28<br>Train Top-1: ${sTr[epNum - 1].toFixed(2)}%<br>Val Top-1: ${sV1[epNum - 1].toFixed(2)}% · Val Top-5: ${sV5[epNum - 1].toFixed(2)}%`
+          );
+        }
+      });
+      cEpochs.addEventListener('mouseleave', hideTip);
+
+      const cAsym = document.getElementById('canvasAsym');
+      let asymBars = [];
+
+      function drawAsym() {
+        const { ctx, w, h, isFs } = setupCanvas(cAsym);
+        ctx.clearRect(0, 0, w, h);
+        asymBars = [];
+
+        const scaleF = isFs ? 1.85 : 1.38;
+        const yTickSz = Math.round(17.5 * scaleF);
+        const valSz = Math.round(20 * scaleF);
+        const xLblSz = Math.round(18 * scaleF);
+        const padL = Math.max(76, 68 * scaleF), padR = 28, padT = Math.max(40, valSz * 1.65), padB = Math.max(46, xLblSz * 2.1);
+        const pw = Math.max(120, w - padL - padR);
+        const ph = Math.max(100, h - padT - padB);
+
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 1.6 * scaleF;
+        ctx.beginPath();
+        ctx.moveTo(padL, padT);
+        ctx.lineTo(padL, padT + ph);
+        ctx.lineTo(padL + pw, padT + ph);
+        ctx.stroke();
+
+        ctx.fillStyle = '#334155';
+        ctx.font = `800 ${yTickSz}px "Plus Jakarta Sans", sans-serif`;
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        [0, 25, 50].forEach(pctMark => {
+          const yMark = padT + ph - (pctMark / 52) * ph;
+          ctx.fillText(pctMark + '%', padL - 12, yMark);
+        });
+
+        const groups = [
+          { title: 'FRR Global (FAR ≤ 0.01%)', prev: 20.92, finalV: 20.13, col: '#0284c7' },
+          { title: 'FRR Asimetría ≥ 12%', prev: 40.21, finalV: 44.41, col: '#f97316' }
+        ];
+
+        const span = pw / groups.length;
+        groups.forEach((g, idx) => {
+          const bw = Math.min(175 * scaleF * 0.85, span * 0.34);
+          const pairGap = 16 * scaleF * 0.85;
+          const bx0 = padL + idx * span + (span - (bw * 2 + pairGap)) * 0.5;
+
+          const hPrev = (g.prev / 52) * ph;
+          const yPrev = padT + ph - hPrev;
+          ctx.fillStyle = '#94a3b8';
+          ctx.beginPath();
+          ctx.roundRect(bx0, yPrev, bw, hPrev, 9);
+          ctx.fill();
+
+          ctx.fillStyle = '#1e293b';
+          ctx.font = `900 ${valSz}px "Plus Jakarta Sans", sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'bottom';
+          ctx.fillText(g.prev.toFixed(2) + '%', bx0 + bw / 2, yPrev - 7 * scaleF * 0.85);
+
+          const bx1 = bx0 + bw + pairGap;
+          const hFin = (g.finalV / 52) * ph;
+          const yFin = padT + ph - hFin;
+          ctx.fillStyle = g.col;
+          ctx.beginPath();
+          ctx.roundRect(bx1, yFin, bw, hFin, 9);
+          ctx.fill();
+
+          ctx.fillStyle = '#0f172a';
+          ctx.fillText(g.finalV.toFixed(2) + '%', bx1 + bw / 2, yFin - 7 * scaleF * 0.85);
+
+          ctx.fillStyle = '#0f172a';
+          ctx.font = `800 ${xLblSz}px "Plus Jakarta Sans", sans-serif`;
+          ctx.textBaseline = 'top';
+          ctx.fillText(g.title, bx0 + bw + pairGap * 0.5, padT + ph + 10 * scaleF * 0.85);
+
+          asymBars.push({ x: bx0, y: yPrev, w: bw, h: hPrev, tip: `Pares asimétricos previos · ${g.title}: ${g.prev.toFixed(2)}%` });
+          asymBars.push({ x: bx1, y: yFin, w: bw, h: hFin, tip: `IrisUNet + Norm. local · ${g.title}: ${g.finalV.toFixed(2)}%` });
+        });
+      }
+
+      cAsym.addEventListener('mousemove', e => {
+        const r = cAsym.getBoundingClientRect();
+        const mx = e.clientX - r.left, my = e.clientY - r.top;
+        const hit = asymBars.find(b => mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.h);
+        if (hit) moveTip(e.clientX, e.clientY, hit.tip); else hideTip();
+      });
+      cAsym.addEventListener('mouseleave', hideTip);
+
+      // Visor limpio de salidas de celdas (Grad-CAM, máscaras U-Net, tiras polares)
+      const NOTEBOOK_OUTPUT_IMAGES = {
+        'gradcam': {
+          title: 'Celda 6 · Grad-CAM del baseline: activación fuera del iris (párpados / piel)',
+          src: './images/images_celda_6.png',
+          caption: 'No se pudo cargar ./images/images_celda_6.png. Asegúrate de que la carpeta images esté junto al archivo HTML.'
+        },
+        'polar-raw': {
+          title: 'Celda 7 · Desenrollado polar limpio (128 × 512) y máscara válida',
+          src: './images/images_celda_7.png',
+          caption: 'No se pudo cargar ./images/images_celda_7.png. Asegúrate de que la carpeta images esté junto al archivo HTML.'
+        },
+        'gradcam-polar': {
+          title: 'Celda 10 · Grad-CAM estricto sobre tira polar enmascarada (128 × 512)',
+          src: './images/images_celda_10.png',
+          caption: 'No se pudo cargar ./images/images_celda_10.png. Asegúrate de que la carpeta images esté junto al archivo HTML.'
+        },
+        'polar-unet': {
+          title: 'Celda 20 · Tiras polares finales procesadas por IrisUNet (128 × 512)',
+          src: './images/images_celda_20.png',
+          caption: 'No se pudo cargar ./images/images_celda_20.png. Asegúrate de que la carpeta images esté junto al archivo HTML.'
+        }
+      };
+
+      const evModal = document.getElementById('evOutputModal');
+      const evModalTitle = document.getElementById('evModalTitle');
+      const evModalStage = document.getElementById('evModalStage');
+      const btnCloseEvModal = document.getElementById('btnCloseEvModal');
+      const btnEvZoomIn = document.getElementById('btnEvZoomIn');
+      const btnEvZoomOut = document.getElementById('btnEvZoomOut');
+      const btnEvZoomReset = document.getElementById('btnEvZoomReset');
+      const evZoomRange = document.getElementById('evZoomRange');
+      const evZoomPctLabel = document.getElementById('evZoomPctLabel');
+      let evModalOpen = false;
+      let evZoomPct = 100;
+
+      let evBaseFitW = 0;
+      let evBaseFitH = 0;
+
+      function captureEvBaseSize(img) {
+        if (!img) return;
+        evModalStage.classList.remove('is-zoomed');
+        img.style.width = '';
+        img.style.height = '';
+        const r = img.getBoundingClientRect();
+        if (r.width > 10 && r.height > 10) {
+          evBaseFitW = r.width;
+          evBaseFitH = r.height;
+        }
+      }
+
+      function applyEvZoomPct(pct) {
+        evZoomPct = Math.min(1000, Math.max(50, Math.round(Number(pct))));
+        const pctText = evZoomPct + '%';
+        btnEvZoomReset.textContent = pctText;
+        evZoomPctLabel.textContent = pctText;
+        evZoomRange.value = String(evZoomPct);
+
+        const img = evModalStage.querySelector('img');
+        if (!img) return;
+        if (!evBaseFitW || !evBaseFitH) {
+          captureEvBaseSize(img);
+        }
+
+        if (evZoomPct === 100) {
+          evModalStage.classList.remove('is-zoomed');
+          img.style.width = '';
+          img.style.height = '';
+          return;
+        }
+
+        const prevScrollCenterRatioX = evModalStage.scrollWidth > 0
+          ? (evModalStage.scrollLeft + evModalStage.clientWidth * 0.5) / evModalStage.scrollWidth
+          : 0.5;
+        const prevScrollCenterRatioY = evModalStage.scrollHeight > 0
+          ? (evModalStage.scrollTop + evModalStage.clientHeight * 0.5) / evModalStage.scrollHeight
+          : 0.5;
+
+        const scaleVal = evZoomPct / 100;
+        const targetW = Math.round(evBaseFitW * scaleVal);
+        const targetH = Math.round(evBaseFitH * scaleVal);
+
+        evModalStage.classList.toggle('is-zoomed', targetW > evModalStage.clientWidth || targetH > evModalStage.clientHeight);
+        img.style.width = targetW + 'px';
+        img.style.height = targetH + 'px';
+
+        requestAnimationFrame(() => {
+          evModalStage.scrollLeft = Math.max(0, prevScrollCenterRatioX * evModalStage.scrollWidth - evModalStage.clientWidth * 0.5);
+          evModalStage.scrollTop = Math.max(0, prevScrollCenterRatioY * evModalStage.scrollHeight - evModalStage.clientHeight * 0.5);
+        });
+      }
+
+      btnEvZoomIn.addEventListener('click', () => applyEvZoomPct(evZoomPct + 50));
+      btnEvZoomOut.addEventListener('click', () => applyEvZoomPct(evZoomPct - 50));
+      btnEvZoomReset.addEventListener('click', () => applyEvZoomPct(100));
+      evZoomRange.addEventListener('input', () => applyEvZoomPct(evZoomRange.value));
+
+      evModalStage.addEventListener('wheel', (e) => {
+        if (!evModalOpen) return;
+        e.preventDefault();
+        const step = e.deltaY < 0 ? 30 : -30;
+        applyEvZoomPct(evZoomPct + step);
+      }, { passive: false });
+
+      let evDrag = false, evStartX = 0, evStartY = 0, evScrollL = 0, evScrollT = 0;
+      evModalStage.addEventListener('mousedown', (e) => {
+        if (evZoomPct <= 100) return;
+        evDrag = true;
+        evModalStage.classList.add('is-dragging');
+        evStartX = e.clientX;
+        evStartY = e.clientY;
+        evScrollL = evModalStage.scrollLeft;
+        evScrollT = evModalStage.scrollTop;
+      });
+      window.addEventListener('mousemove', (e) => {
+        if (!evDrag) return;
+        e.preventDefault();
+        evModalStage.scrollLeft = evScrollL - (e.clientX - evStartX);
+        evModalStage.scrollTop = evScrollT - (e.clientY - evStartY);
+      });
+      window.addEventListener('mouseup', () => {
+        evDrag = false;
+        evModalStage.classList.remove('is-dragging');
+      });
+
+      function openEvModal(key) {
+        const item = NOTEBOOK_OUTPUT_IMAGES[key];
+        if (!item) return;
+        evModalTitle.textContent = item.title;
+        evBaseFitW = 0;
+        evBaseFitH = 0;
+        if (item.src) {
+          evModalStage.innerHTML = `<img src="${item.src}" alt="${item.title}" draggable="false" onerror="this.outerHTML='<div class=\'ev-placeholder-msg\'>No se ha encontrado la imagen en <strong>${item.src}</strong>. Comprueba que el archivo existe dentro de la carpeta <strong>images</strong>.</div>'" />`;
+          const img = evModalStage.querySelector('img');
+          if (img) {
+            img.addEventListener('load', () => {
+              captureEvBaseSize(img);
+              applyEvZoomPct(100);
+            });
+          }
+        } else {
+          evModalStage.innerHTML = `<div class="ev-placeholder-msg">${item.caption}</div>`;
+        }
+        evModal.classList.add('open');
+        document.body.classList.add('ev-modal-active');
+        evModalOpen = true;
+        requestAnimationFrame(() => {
+          const img = evModalStage.querySelector('img');
+          if (img && img.complete) captureEvBaseSize(img);
+          applyEvZoomPct(100);
+        });
+      }
+
+      function closeEvModal() {
+        evModal.classList.remove('open');
+        document.body.classList.remove('ev-modal-active');
+        evModalOpen = false;
+      }
+
+      document.querySelectorAll('[data-ev]').forEach(btn => {
+        btn.addEventListener('click', () => openEvModal(btn.getAttribute('data-ev')));
+      });
+      btnCloseEvModal.addEventListener('click', closeEvModal);
+
+      // Simulación interactiva 3D de Normalización L2 e Hiperesfera S^255 (ArcFace)
+      const sphereDemoOverlay = document.getElementById('sphereDemoOverlay');
+      const btnOpenSphereDemo = document.getElementById('btnOpenSphereDemo');
+      const btnCloseSphereDemo = document.getElementById('btnCloseSphereDemo');
+      const sphereStage = document.getElementById('sphereStage');
+      const cSphere = document.getElementById('canvasSphere');
+      const btnSphereNorm = document.getElementById('btnSphereNorm');
+      const btnSphereArcMargin = document.getElementById('btnSphereArcMargin');
+      const btnSphereSame = document.getElementById('btnSphereSame');
+      const btnSphereDiff = document.getElementById('btnSphereDiff');
+      const btnSphereAutoRot = document.getElementById('btnSphereAutoRot');
+      const btnSphereZoomReset = document.getElementById('btnSphereZoomReset');
+      const sphereAngleRange = document.getElementById('sphereAngleRange');
+      const sphereZoomRange = document.getElementById('sphereZoomRange');
+      const sphereAngleVal = document.getElementById('sphereAngleVal');
+      const sphereCosVal = document.getElementById('sphereCosVal');
+      const sphereZoomLabel = document.getElementById('sphereZoomLabel');
+
+      let sphereDemoOpen = false;
+      let sphereNormalized = true;
+      let sphereNormLerp = 1.0;
+      let arcMarginActive = false;
+      let arcMarginLerp = 0.0;
+      let sphereAngleDeg = 18;
+      let sphereZoom = 1.0;
+      let sphereAutoRot = true;
+      let yaw = -0.58;
+      let pitch = 0.34;
+      let sphereDragging = false;
+      let sphereLastX = 0;
+      let sphereLastY = 0;
+
+      function normVec3(v) {
+        const len = Math.hypot(v[0], v[1], v[2]) || 1;
+        return [v[0] / len, v[1] / len, v[2] / len];
+      }
+
+      function dot3(a, b) {
+        return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+      }
+
+      function cross3(a, b) {
+        return [
+          a[1] * b[2] - a[2] * b[1],
+          a[2] * b[0] - a[0] * b[2],
+          a[0] * b[1] - a[1] * b[0]
+        ];
+      }
+
+      function slerpUnit(uFrom, uTo, t) {
+        const d = Math.max(-1, Math.min(1, dot3(uFrom, uTo)));
+        const omega = Math.acos(d);
+        if (omega < 1e-4) return normVec3([
+          uFrom[0] + (uTo[0] - uFrom[0]) * t,
+          uFrom[1] + (uTo[1] - uFrom[1]) * t,
+          uFrom[2] + (uTo[2] - uFrom[2]) * t
+        ]);
+        const sinO = Math.sin(omega);
+        const w1 = Math.sin((1 - t) * omega) / sinO;
+        const w2 = Math.sin(t * omega) / sinO;
+        return [
+          uFrom[0] * w1 + uTo[0] * w2,
+          uFrom[1] * w1 + uTo[1] * w2,
+          uFrom[2] * w1 + uTo[2] * w2
+        ];
+      }
+
+      const centerA = normVec3([0.62, 0.56, 0.55]);
+      const centerBBase = normVec3([0.34, -0.74, 0.58]);
+      const centerBMargin = normVec3([-0.56, -0.66, -0.50]);
+
+      const rawClusterA = [
+        { dir: [0.64, 0.56, 0.52], rawR: 1.42 },
+        { dir: [0.52, 0.70, 0.49], rawR: 0.62 },
+        { dir: [0.74, 0.42, 0.52], rawR: 1.26 },
+        { dir: [0.56, 0.46, 0.69], rawR: 0.74 },
+        { dir: [0.69, 0.63, 0.36], rawR: 1.35 }
+      ].map(p => ({ u: normVec3(p.dir), rawR: p.rawR }));
+
+      const rawClusterB = [
+        { dir: [0.35, -0.74, 0.57], rawR: 1.38 },
+        { dir: [0.49, -0.61, 0.62], rawR: 0.58 },
+        { dir: [0.21, -0.83, 0.51], rawR: 1.22 },
+        { dir: [0.43, -0.68, 0.59], rawR: 0.78 },
+        { dir: [0.29, -0.77, 0.57], rawR: 1.30 }
+      ].map(p => ({ u: normVec3(p.dir), rawR: p.rawR }));
+
+      function openSphereDemo() {
+        exitChartExpanded();
+        sphereDemoOpen = true;
+        sphereAutoRot = true;
+        btnSphereAutoRot.textContent = '⏸ Pausar giro';
+        document.body.classList.add('sphere-demo-active');
+        sphereDemoOverlay.classList.add('open');
+        setTimeout(drawSphereDemo, 30);
+      }
+
+      function closeSphereDemo() {
+        sphereDemoOpen = false;
+        hideTip();
+        document.body.classList.remove('sphere-demo-active');
+        sphereDemoOverlay.classList.remove('open');
+      }
+
+      btnOpenSphereDemo.addEventListener('click', openSphereDemo);
+      btnCloseSphereDemo.addEventListener('click', closeSphereDemo);
+
+      btnSphereNorm.addEventListener('click', () => {
+        sphereNormalized = !sphereNormalized;
+        btnSphereNorm.textContent = sphereNormalized ? '● Normalizado L2 (||v||₂ = 1)' : '○ Sin normalizar (magnitudes libres)';
+        btnSphereNorm.classList.toggle('orange-on', sphereNormalized);
+      });
+
+      btnSphereArcMargin.addEventListener('click', () => {
+        arcMarginActive = !arcMarginActive;
+        btnSphereArcMargin.classList.toggle('on', arcMarginActive);
+        btnSphereArcMargin.textContent = arcMarginActive
+          ? '✓ Margen ArcFace (m=0.30, s=64)'
+          : 'Margen ArcFace (m=0.30, s=64)';
+      });
+
+      function setSpherePreset(deg, isSame) {
+        sphereAngleDeg = deg;
+        sphereAngleRange.value = String(deg);
+        btnSphereSame.classList.toggle('on', isSame);
+        btnSphereDiff.classList.toggle('on', !isSame);
+        drawSphereDemo();
+      }
+
+      btnSphereSame.addEventListener('click', () => setSpherePreset(18, true));
+      btnSphereDiff.addEventListener('click', () => setSpherePreset(108, false));
+
+      btnSphereAutoRot.addEventListener('click', () => {
+        sphereAutoRot = !sphereAutoRot;
+        btnSphereAutoRot.textContent = sphereAutoRot ? '⏸ Pausar giro' : '▶ Reanudar giro';
+      });
+
+      function applySphereZoom(pct) {
+        const clamped = Math.min(260, Math.max(65, Math.round(Number(pct))));
+        sphereZoom = clamped / 100;
+        sphereZoomRange.value = String(clamped);
+        sphereZoomLabel.textContent = clamped + '%';
+        btnSphereZoomReset.textContent = clamped + '%';
+        drawSphereDemo();
+      }
+
+      sphereZoomRange.addEventListener('input', () => applySphereZoom(sphereZoomRange.value));
+      btnSphereZoomReset.addEventListener('click', () => applySphereZoom(100));
+
+      sphereDemoOverlay.addEventListener('wheel', (e) => {
+        if (!sphereDemoOpen) return;
+        e.preventDefault();
+        const delta = e.deltaY < 0 ? 10 : -10;
+        applySphereZoom(Math.round(sphereZoom * 100) + delta);
+      }, { passive: false });
+
+      sphereAngleRange.addEventListener('input', () => {
+        sphereAngleDeg = Number(sphereAngleRange.value);
+        btnSphereSame.classList.toggle('on', sphereAngleDeg <= 52);
+        btnSphereDiff.classList.toggle('on', sphereAngleDeg > 52);
+        drawSphereDemo();
+      });
+
+      sphereDemoOverlay.addEventListener('mousedown', (e) => {
+        if (e.target.closest('button, input')) return;
+        sphereDragging = true;
+        sphereAutoRot = false;
+        btnSphereAutoRot.textContent = '▶ Reanudar giro';
+        sphereLastX = e.clientX;
+        sphereLastY = e.clientY;
+        sphereDemoOverlay.classList.add('is-dragging');
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (!sphereDragging) return;
+        const dx = e.clientX - sphereLastX;
+        const dy = e.clientY - sphereLastY;
+        sphereLastX = e.clientX;
+        sphereLastY = e.clientY;
+        yaw += dx * 0.0085;
+        pitch = Math.max(-1.28, Math.min(1.28, pitch + dy * 0.0085));
+        drawSphereDemo();
+      });
+
+      window.addEventListener('mouseup', () => {
+        if (!sphereDragging) return;
+        sphereDragging = false;
+        sphereDemoOverlay.classList.remove('is-dragging');
+      });
+
+      function rot3D(v, yAng, pAng) {
+        const cy = Math.cos(yAng), sy = Math.sin(yAng);
+        const x1 = v[0] * cy + v[2] * sy;
+        const z1 = -v[0] * sy + v[2] * cy;
+        const cp = Math.cos(pAng), sp = Math.sin(pAng);
+        const y2 = v[1] * cp - z1 * sp;
+        const z2 = v[1] * sp + z1 * cp;
+        return [x1, y2, z2];
+      }
+
+      // Flecha 3D técnica con cono proyectado y oclusión por profundidad
+      function drawVector3D(ctx, proj, vFrom, vTo, color, lineW, headScale, dashed) {
+        const p0 = proj(vFrom);
+        const p1 = proj(vTo);
+        const dx = p1.x - p0.x;
+        const dy = p1.y - p0.y;
+        const pixLen = Math.hypot(dx, dy);
+        if (pixLen < 2) return;
+
+        const ang = Math.atan2(dy, dx);
+        const depthScale = Math.max(0.72, Math.min(1.32, (p1.persp || 1)));
+        const hLen = Math.min(pixLen * 0.42, headScale * depthScale);
+        const hHalfW = hLen * 0.42;
+
+        const baseX = p1.x - Math.cos(ang) * (hLen * 0.85);
+        const baseY = p1.y - Math.sin(ang) * (hLen * 0.85);
+
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = lineW * depthScale;
+        ctx.lineCap = 'round';
+        if (dashed) ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(p0.x, p0.y);
+        ctx.lineTo(baseX, baseY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Punta cónica 3D con sombreado
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(
+          p1.x - hLen * Math.cos(ang) + hHalfW * Math.sin(ang),
+          p1.y - hLen * Math.sin(ang) - hHalfW * Math.cos(ang)
+        );
+        ctx.lineTo(
+          p1.x - hLen * 0.78 * Math.cos(ang),
+          p1.y - hLen * 0.78 * Math.sin(ang)
+        );
+        ctx.lineTo(
+          p1.x - hLen * Math.cos(ang) - hHalfW * Math.sin(ang),
+          p1.y - hLen * Math.sin(ang) + hHalfW * Math.cos(ang)
+        );
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Dibuja un anillo tangente sobre la superficie de la esfera donde el vector la atraviesa
+      function drawSurfaceRing(ctx, proj, unitDir, color, radiusAng) {
+        const ref = Math.abs(unitDir[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+        const t1 = normVec3(cross3(unitDir, ref));
+        const t2 = cross3(unitDir, t1);
+        const cR = Math.cos(radiusAng);
+        const sR = Math.sin(radiusAng);
+
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        const segs = 24;
+        for (let i = 0; i <= segs; i++) {
+          const a = (i / segs) * Math.PI * 2;
+          const ca = Math.cos(a), sa = Math.sin(a);
+          const pt3 = [
+            unitDir[0] * cR + (t1[0] * ca + t2[0] * sa) * sR,
+            unitDir[1] * cR + (t1[1] * ca + t2[1] * sa) * sR,
+            unitDir[2] * cR + (t1[2] * ca + t2[2] * sa) * sR
+          ];
+          const p2 = proj(pt3);
+          if (i === 0) ctx.moveTo(p2.x, p2.y); else ctx.lineTo(p2.x, p2.y);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawSphereDemo() {
+        if (!sphereDemoOpen) return;
+        const { ctx, w, h } = setupCanvas(cSphere);
+        ctx.clearRect(0, 0, w, h);
+
+        const targetNorm = sphereNormalized ? 1.0 : 0.0;
+        sphereNormLerp += (targetNorm - sphereNormLerp) * 0.18;
+        if (Math.abs(targetNorm - sphereNormLerp) < 0.005) sphereNormLerp = targetNorm;
+
+        const targetMargin = arcMarginActive ? 1.0 : 0.0;
+        arcMarginLerp += (targetMargin - arcMarginLerp) * 0.16;
+        if (Math.abs(targetMargin - arcMarginLerp) < 0.005) arcMarginLerp = targetMargin;
+
+        const topBarEl = sphereDemoOverlay.querySelector('.viz-controls');
+        const botBarEl = sphereDemoOverlay.querySelector('.slider-row');
+        const topBarBottom = topBarEl ? topBarEl.getBoundingClientRect().bottom : 58;
+        const botBarTop = botBarEl ? botBarEl.getBoundingClientRect().top : (h - 54);
+        const topMarginSafe = Math.max(58, topBarBottom + 10);
+        const botMarginSafe = Math.max(52, h - botBarTop + 10);
+        const thetaRad = (sphereAngleDeg * Math.PI) / 180;
+        const cosVal = Math.cos(thetaRad);
+        const threshold = 0.6068;
+        const isMatch = cosVal >= threshold;
+
+        // =========================================================================
+        // CAPA 1 (FONDO): TÍTULO Y TARJETA EXPLICATIVA
+        // La esfera 3D se dibuja después y con z-index: 60 para superponerse a TODO
+        // =========================================================================
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '800 17.5px "Plus Jakarta Sans", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('Proyección 3D de la Hiperesfera Unitaria S²⁵⁵  ·  ||z||₂ = √(z₁² + z₂² + … + z₂₅₆²) = 1', Math.max(28, w * 0.03), topMarginSafe + 14);
+
+        const cardW = Math.min(395, w * 0.32);
+        const cardX = w - cardW - Math.max(28, w * 0.035);
+        const cardY = topMarginSafe + 38;
+        const cardH = Math.min(h - cardY - botMarginSafe - 10, 410);
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.roundRect(cardX, cardY, cardW, cardH, 14);
+        ctx.fill();
+        ctx.stroke();
+
+        const lx = cardX + 18;
+        let ly = cardY + 28;
+
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '800 15.5px "Plus Jakarta Sans", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('¿Por qué 256-D forman una esfera?', lx, ly);
+
+        ly += 22;
+        ctx.fillStyle = '#334155';
+        ctx.font = '600 13.2px "Plus Jakarta Sans", sans-serif';
+        const lines = [
+          '1. Cada iris se resume en 256 números:',
+          '   z = (z₁, z₂, …, z₂₅₆) ∈ ℝ²⁵⁶.',
+          '2. Al dividir entre su norma L2 (||z||₂),',
+          '   todos los vectores pasan a medir 1.',
+          '3. Todos los puntos a distancia 1 del',
+          '   origen viven en la superficie S²⁵⁵.',
+          '4. Iluminación o contraste ya no alargan',
+          '   el vector: solo importa el ángulo θ.'
+        ];
+        lines.forEach(txt => {
+          ctx.fillText(txt, lx, ly);
+          ly += 18.5;
+        });
+
+        ly += 7;
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.beginPath();
+        ctx.moveTo(lx, ly);
+        ctx.lineTo(cardX + cardW - 18, ly);
+        ctx.stroke();
+
+        ly += 22;
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '800 14.5px "Plus Jakarta Sans", sans-serif';
+        ctx.fillText(`Similitud coseno: cos(${sphereAngleDeg}°) = ${cosVal.toFixed(4)}`, lx, ly);
+
+        ly += 21;
+        ctx.fillStyle = isMatch ? '#0d9488' : '#e11d48';
+        ctx.font = '800 13.8px "Plus Jakarta Sans", sans-serif';
+        ctx.fillText(
+          isMatch
+            ? `✓ ACEPTADO (≥ umbral ${threshold} · Mismo iris)`
+            : `✕ RECHAZADO (< umbral ${threshold} · Iris distinto)`,
+          lx,
+          ly
+        );
+
+        ly += 22;
+        const logitScaled = (64 * Math.cos(thetaRad + (arcMarginActive ? 0.30 : 0))).toFixed(2);
+        ctx.fillStyle = arcMarginActive ? '#ea580c' : '#475569';
+        ctx.font = '700 12.8px "Plus Jakarta Sans", sans-serif';
+        ctx.fillText(
+          arcMarginActive
+            ? `ArcFace activo: s·cos(θ + 0.30) = ${logitScaled} (separa clases)`
+            : `Sin margen extra: s·cos(θ) = ${(64 * cosVal).toFixed(2)}`,
+          lx,
+          ly
+        );
+
+        // =========================================================================
+        // CAPA 2 (SUPERPUESTA POR DELANTE): ESFERA 3D TÉCNICA CON OCLUSIÓN REAL
+        // =========================================================================
+        const cx = w * 0.38;
+        const cy = h * 0.52;
+        const baseR = Math.min(w * 0.27, h * 0.35) * sphereZoom;
+        const camDist = 3.2;
+
+        const proj = (v3) => {
+          const r = rot3D(v3, yaw, pitch);
+          const persp = camDist / (camDist - r[2] * 0.85);
+          return {
+            x: cx + r[0] * baseR * persp,
+            y: cy - r[1] * baseR * persp,
+            z: r[2],
+            persp
+          };
+        };
+
+        // 1) Retícula trasera de la esfera (hemisferio z < 0, discontinua y tenue para dar profundidad real)
+        function drawSphereGridPass(isFrontPass) {
+          const steps = 96;
+          // Paralelos de latitud
+          const lats = [-0.75, -0.4, 0, 0.4, 0.75];
+          lats.forEach(lat => {
+            const rLat = Math.sqrt(Math.max(0, 1 - lat * lat));
+            ctx.beginPath();
+            let penDown = false;
+            for (let s = 0; s <= steps; s++) {
+              const a = (s / steps) * Math.PI * 2;
+              const p = proj([Math.cos(a) * rLat, lat, Math.sin(a) * rLat]);
+              const visible = isFrontPass ? (p.z >= -0.02) : (p.z < 0.02);
+              if (visible) {
+                if (!penDown) { ctx.moveTo(p.x, p.y); penDown = true; }
+                else { ctx.lineTo(p.x, p.y); }
+              } else {
+                penDown = false;
+              }
+            }
+            if (isFrontPass) {
+              ctx.strokeStyle = lat === 0 ? 'rgba(2, 132, 199, 0.58)' : 'rgba(15, 23, 42, 0.18)';
+              ctx.lineWidth = lat === 0 ? 1.8 : 1.15;
+              ctx.setLineDash([]);
+            } else {
+              ctx.strokeStyle = lat === 0 ? 'rgba(2, 132, 199, 0.20)' : 'rgba(100, 116, 139, 0.14)';
+              ctx.lineWidth = 1.0;
+              ctx.setLineDash([3, 4]);
+            }
+            ctx.stroke();
+            ctx.setLineDash([]);
+          });
+
+          // Meridianos de longitud
+          for (let m = 0; m < 6; m++) {
+            const phi = (m * Math.PI) / 6;
+            ctx.beginPath();
+            let penDown = false;
+            for (let s = 0; s <= steps; s++) {
+              const a = (s / steps) * Math.PI * 2;
+              const p = proj([Math.cos(a) * Math.cos(phi), Math.sin(a), Math.cos(a) * Math.sin(phi)]);
+              const visible = isFrontPass ? (p.z >= -0.02) : (p.z < 0.02);
+              if (visible) {
+                if (!penDown) { ctx.moveTo(p.x, p.y); penDown = true; }
+                else { ctx.lineTo(p.x, p.y); }
+              } else {
+                penDown = false;
+              }
+            }
+            if (isFrontPass) {
+              ctx.strokeStyle = m === 0 ? 'rgba(2, 132, 199, 0.45)' : 'rgba(15, 23, 42, 0.16)';
+              ctx.lineWidth = m === 0 ? 1.6 : 1.1;
+              ctx.setLineDash([]);
+            } else {
+              ctx.strokeStyle = 'rgba(100, 116, 139, 0.13)';
+              ctx.lineWidth = 1.0;
+              ctx.setLineDash([3, 4]);
+            }
+            ctx.stroke();
+            ctx.setLineDash([]);
+          }
+        }
+
+        // Sombra de contacto sutil bajo la esfera para anclarla en el espacio 3D
+        const shadowY = cy + baseR * 1.12;
+        const groundGrad = ctx.createRadialGradient(cx, shadowY, baseR * 0.05, cx, shadowY, baseR * 0.85);
+        groundGrad.addColorStop(0, 'rgba(15, 23, 42, 0.14)');
+        groundGrad.addColorStop(1, 'rgba(15, 23, 42, 0.0)');
+        ctx.fillStyle = groundGrad;
+        ctx.beginPath();
+        ctx.ellipse(cx, shadowY, baseR * 0.82, baseR * 0.14, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Cuerpo de la esfera: volumen cristalino técnico con iluminación direccional ligada a la rotación
+        // El punto de luz rota ligeramente con yaw/pitch para que la sensación de volumen sea orgánica
+        const lightVec = rot3D(normVec3([-0.55, 0.65, 0.72]), yaw * 0.35, pitch * 0.35);
+        const hlX = cx + lightVec[0] * baseR * 0.42;
+        const hlY = cy - lightVec[1] * baseR * 0.42;
+
+        const bodyGrad = ctx.createRadialGradient(hlX, hlY, baseR * 0.04, cx, cy, baseR * 1.02);
+        bodyGrad.addColorStop(0, 'rgba(248, 252, 255, 0.86)');
+        bodyGrad.addColorStop(0.42, 'rgba(219, 234, 254, 0.72)');
+        bodyGrad.addColorStop(0.82, 'rgba(147, 197, 253, 0.66)');
+        bodyGrad.addColorStop(1, 'rgba(3, 105, 161, 0.78)');
+
+        ctx.fillStyle = bodyGrad;
+        ctx.beginPath();
+        ctx.arc(cx, cy, baseR, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Dibujamos primero la retícula trasera (interior/detrás)
+        drawSphereGridPass(false);
+
+        // Ejes cartesianos 3D con flechas desde el origen (0,0,...,0)
+        const originP = proj([0, 0, 0]);
+        const axisDefs = [
+          { vec: [1.18, 0, 0], lbl: 'x₁' },
+          { vec: [0, 1.18, 0], lbl: 'x₂' },
+          { vec: [0, 0, 1.18], lbl: 'x₃ … x₂₅₆' }
+        ];
+        ctx.font = '700 13.5px "Plus Jakarta Sans", sans-serif';
+        axisDefs.forEach(ax => {
+          const pEnd = proj(ax.vec);
+          ctx.strokeStyle = 'rgba(71, 85, 105, 0.48)';
+          ctx.lineWidth = 1.25;
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          ctx.moveTo(originP.x, originP.y);
+          ctx.lineTo(pEnd.x, pEnd.y);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = '#334155';
+          ctx.textAlign = 'left';
+          ctx.fillText(ax.lbl, pEnd.x + 6, pEnd.y + 4);
+        });
+
+        // Preparamos todos los vectores 3D (nube azul Ojo A + nube naranja Ojo B) y los ordenamos por profundidad Z
+        const shiftedCenterB = slerpUnit(centerBBase, centerBMargin, arcMarginLerp);
+        const renderItems = [];
+
+        rawClusterA.forEach(item => {
+          const compactU = slerpUnit(item.u, centerA, arcMarginLerp * 0.58);
+          const rad = item.rawR + (1.0 - item.rawR) * sphereNormLerp;
+          const vec3 = [compactU[0] * rad, compactU[1] * rad, compactU[2] * rad];
+          const pTip = proj(vec3);
+          renderItems.push({
+            z: pTip.z,
+            draw: () => {
+              if (sphereNormLerp > 0.7) {
+                drawSurfaceRing(ctx, proj, compactU, 'rgba(2, 132, 199, 0.35)', 0.055);
+              }
+              drawVector3D(ctx, proj, [0, 0, 0], vec3, 'rgba(2, 132, 199, 0.45)', 1.5, 7, false);
+              ctx.fillStyle = '#0284c7';
+              ctx.beginPath();
+              ctx.arc(pTip.x, pTip.y, 4.4 * pTip.persp, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          });
+        });
+
+        rawClusterB.forEach(item => {
+          const relOffset = [
+            item.u[0] - centerBBase[0],
+            item.u[1] - centerBBase[1],
+            item.u[2] - centerBBase[2]
+          ];
+          const shrink = 1.0 - arcMarginLerp * 0.55;
+          const targetDirB = normVec3([
+            shiftedCenterB[0] + relOffset[0] * shrink,
+            shiftedCenterB[1] + relOffset[1] * shrink,
+            shiftedCenterB[2] + relOffset[2] * shrink
+          ]);
+          const rad = item.rawR + (1.0 - item.rawR) * sphereNormLerp;
+          const vec3 = [targetDirB[0] * rad, targetDirB[1] * rad, targetDirB[2] * rad];
+          const pTip = proj(vec3);
+          renderItems.push({
+            z: pTip.z,
+            draw: () => {
+              if (sphereNormLerp > 0.7) {
+                drawSurfaceRing(ctx, proj, targetDirB, 'rgba(249, 115, 22, 0.45)', 0.06);
+              }
+              drawVector3D(
+                ctx,
+                proj,
+                [0, 0, 0],
+                vec3,
+                sphereNormalized ? 'rgba(249, 115, 22, 0.88)' : 'rgba(249, 115, 22, 0.58)',
+                sphereNormalized ? 2.1 : 1.6,
+                9,
+                false
+              );
+              ctx.fillStyle = '#f97316';
+              ctx.beginPath();
+              ctx.arc(pTip.x, pTip.y, 5.0 * pTip.persp, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.strokeStyle = '#ffffff';
+              ctx.lineWidth = 1.2;
+              ctx.stroke();
+            }
+          });
+        });
+
+        // Ordenar de atrás hacia adelante (painter's algorithm)
+        renderItems.sort((a, b) => a.z - b.z);
+        renderItems.forEach(it => it.draw());
+
+        // Vector referencia principal v1 y vector comparado v2 a ángulo θ
+        const u1 = centerA;
+        const tmp = Math.abs(u1[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+        const uOrtho = normVec3(cross3(u1, tmp));
+
+        const u2 = [
+          u1[0] * Math.cos(thetaRad) + uOrtho[0] * Math.sin(thetaRad),
+          u1[1] * Math.cos(thetaRad) + uOrtho[1] * Math.sin(thetaRad),
+          u1[2] * Math.cos(thetaRad) + uOrtho[2] * Math.sin(thetaRad)
+        ];
+
+        const r1 = 1.32 + (1.0 - 1.32) * sphereNormLerp;
+        const r2 = 0.66 + (1.0 - 0.66) * sphereNormLerp;
+        const v1 = [u1[0] * r1, u1[1] * r1, u1[2] * r1];
+        const v2 = [u2[0] * r2, u2[1] * r2, u2[2] * r2];
+
+        // Sector angular relleno entre v1 y v2 + arco geodésico sobre la superficie S^255
+        const arcSteps = Math.max(12, Math.round(sphereAngleDeg / 2.5));
+        const innerR = 0.42;
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(originP.x, originP.y);
+        for (let k = 0; k <= arcSteps; k++) {
+          const a = (k / arcSteps) * thetaRad;
+          const pArc = proj([
+            (u1[0] * Math.cos(a) + uOrtho[0] * Math.sin(a)) * innerR,
+            (u1[1] * Math.cos(a) + uOrtho[1] * Math.sin(a)) * innerR,
+            (u1[2] * Math.cos(a) + uOrtho[2] * Math.sin(a)) * innerR
+          ]);
+          ctx.lineTo(pArc.x, pArc.y);
+        }
+        ctx.closePath();
+        ctx.fillStyle = isMatch ? 'rgba(13, 148, 136, 0.16)' : 'rgba(225, 29, 72, 0.14)';
+        ctx.fill();
+
+        // Arco interior θ
+        ctx.beginPath();
+        for (let k = 0; k <= arcSteps; k++) {
+          const a = (k / arcSteps) * thetaRad;
+          const pArc = proj([
+            (u1[0] * Math.cos(a) + uOrtho[0] * Math.sin(a)) * innerR,
+            (u1[1] * Math.cos(a) + uOrtho[1] * Math.sin(a)) * innerR,
+            (u1[2] * Math.cos(a) + uOrtho[2] * Math.sin(a)) * innerR
+          ]);
+          if (k === 0) ctx.moveTo(pArc.x, pArc.y); else ctx.lineTo(pArc.x, pArc.y);
+        }
+        ctx.strokeStyle = isMatch ? '#0d9488' : '#e11d48';
+        ctx.lineWidth = 2.6;
+        ctx.stroke();
+
+        // Arco geodésico (distancia angular sobre la superficie unitaria r = 1)
+        if (sphereNormLerp > 0.5) {
+          ctx.beginPath();
+          for (let k = 0; k <= arcSteps; k++) {
+            const a = (k / arcSteps) * thetaRad;
+            const pGeo = proj([
+              u1[0] * Math.cos(a) + uOrtho[0] * Math.sin(a),
+              u1[1] * Math.cos(a) + uOrtho[1] * Math.sin(a),
+              u1[2] * Math.cos(a) + uOrtho[2] * Math.sin(a)
+            ]);
+            if (k === 0) ctx.moveTo(pGeo.x, pGeo.y); else ctx.lineTo(pGeo.x, pGeo.y);
+          }
+          ctx.strokeStyle = isMatch ? 'rgba(13, 148, 136, 0.75)' : 'rgba(225, 29, 72, 0.75)';
+          ctx.lineWidth = 2.2;
+          ctx.setLineDash([5, 4]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+        ctx.restore();
+
+        const midA = thetaRad * 0.5;
+        const pMidArc = proj([
+          (u1[0] * Math.cos(midA) + uOrtho[0] * Math.sin(midA)) * (innerR + 0.14),
+          (u1[1] * Math.cos(midA) + uOrtho[1] * Math.sin(midA)) * (innerR + 0.14),
+          (u1[2] * Math.cos(midA) + uOrtho[2] * Math.sin(midA)) * (innerR + 0.14)
+        ]);
+        ctx.fillStyle = isMatch ? '#0f766e' : '#be123c';
+        ctx.font = '800 14.5px "Plus Jakarta Sans", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText(`θ = ${sphereAngleDeg}°`, pMidArc.x + 4, pMidArc.y);
+
+        // Flechas principales v1 y v2 + anillos en la superficie
+        const pV1 = proj(v1);
+        const pV2 = proj(v2);
+        const colV2 = isMatch ? '#0d9488' : '#e11d48';
+
+        if (sphereNormLerp > 0.7) {
+          drawSurfaceRing(ctx, proj, u1, '#0284c7', 0.075);
+          drawSurfaceRing(ctx, proj, u2, colV2, 0.075);
+        }
+        drawVector3D(ctx, proj, [0, 0, 0], v1, '#0284c7', 3.4, 12, false);
+        drawVector3D(ctx, proj, [0, 0, 0], v2, colV2, 3.4, 12, false);
+
+        // Retícula delantera (hemisferio z >= 0) y borde Fresnel técnico de la esfera
+        drawSphereGridPass(true);
+
+        ctx.strokeStyle = 'rgba(2, 132, 199, 0.72)';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, baseR, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Origen (0,0,...,0)
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(originP.x, originP.y, 4.6, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Etiquetas limpias de los vectores principales
+        ctx.font = '800 13.5px "Plus Jakarta Sans", sans-serif';
+        ctx.fillStyle = '#0369a1';
+        ctx.fillText(`v₁ (Ojo A · ||v₁||₂ = ${r1.toFixed(2)})`, pV1.x + 10, pV1.y - 6);
+        ctx.fillStyle = colV2;
+        ctx.fillText(`v₂ (Comparado · ||v₂||₂ = ${r2.toFixed(2)})`, pV2.x + 10, pV2.y + 14);
+
+        sphereAngleVal.textContent = `${sphereAngleDeg}°`;
+        const cosThetaLbl = document.getElementById('sphereCosThetaLabel');
+        if (cosThetaLbl) cosThetaLbl.textContent = `${sphereAngleDeg}°`;
+        sphereCosVal.textContent = cosVal.toFixed(4);
+        sphereCosVal.style.color = isMatch ? '#0d9488' : '#e11d48';
+      }
+
+      setInterval(() => {
+        if (sphereDemoOpen) {
+          if (sphereAutoRot && !sphereDragging) {
+            yaw += 0.008;
+          }
+          drawSphereDemo();
+        }
+      }, 40);
+
+      function renderAll() {
+        drawIrisHud();
+        drawSplits();
+        drawPolarMorph();
+        drawNet();
+        drawSphereDemo();
+        drawDist();
+        drawIter();
+        drawEpochs();
+        drawAsym();
+        updateScrollFade();
+      }
+
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
