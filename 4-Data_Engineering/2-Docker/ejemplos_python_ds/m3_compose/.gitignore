@@ -1,0 +1,7 @@
+# Contraseña de la BD: copia .env.example a .env y personalízala.
+# El .env real NO se sube al repositorio.
+.env
+
+# Residuos de Python
+__pycache__/
+*.pyc

@@ -1,0 +1,8 @@
+# Archivo .dockerignore para optimizar el build de la imagen final
+.git
+__pycache__/
+*.py[cod]
+.venv/
+.ipynb_checkpoints/
+output/
+# NOTA: No ignoramos la carpeta 'datos/', es necesaria para el build

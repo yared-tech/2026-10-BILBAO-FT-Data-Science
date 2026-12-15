@@ -1,0 +1,49 @@
+# Stack de microservicios para el caso Titanic
+# Nota: No se incluye la clave 'version' para seguir la especificación actual de Docker Compose
+
+services:
+  # Base de Datos: PostgreSQL
+  db:
+    image: postgres:14-alpine
+    environment:
+      POSTGRES_USER: analyst
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: analytics
+    volumes:
+      - datos-predicciones:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U analyst -d analytics"]
+      interval: 5s
+      retries: 10
+    # 'db' es el hostname de este servicio en la red interna de Docker
+
+  # API de predicciones: Flask
+  api:
+    build: ./api
+    ports:
+      - "5000:5000"
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: analytics
+      DB_USER: analyst
+      DB_PASSWORD: ${DB_PASSWORD}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # Interfaz de usuario: Streamlit
+  front:
+    build: ./front
+    ports:
+      - "8501:8501"
+    environment:
+      API_URL: http://api:5000
+    depends_on:
+      api:
+        condition: service_started
+
+volumes:
+  datos-predicciones: # Volumen nombrado para persistir los datos de la DB
+    driver: local
