@@ -310,3 +310,5 @@ cython_debug/
 marimo/_static/
 marimo/_lsp/
 __marimo__/
+3-Machine_Learning/ML_project/Iris_CNN/presentacionFINAL.mp4
+3-Machine_Learning/ML_project/Iris_CNN/src/data/raw/casia-iris-thousand.zip
