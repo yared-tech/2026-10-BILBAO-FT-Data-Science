@@ -1,12 +1,22 @@
-# Práctica Docker — Ejercicios M1–M2 (versión Data Science)
+# Práctica Docker — Ejercicios de la tarde (documento único)
 
-**Requisitos:** Docker Desktop arrancado (`docker ps` sin errores). Todos los ejercicios usan
+**Requisitos:** Docker Desktop arrancado (`docker ps` sin errores). Todos los ejercicios de clase usan
 `postgres:14-alpine` — **imagen ya descargada: no necesitas descargar nada**. Al terminar cada
 ejercicio, limpia los contenedores, volúmenes y redes que hayas creado.
 
-> Estos ejercicios sustituyen a los del PDF (§1.3 redis, §2.5.2 mysql y §2.5.3 nginx+ubuntu) por
-> versiones con bases de datos, manteniendo los mismos objetivos: ciclo de vida, volúmenes y redes.
-> La teoría está en `docker.pdf` (módulos 1 y 2).
+**Qué se ejercita aquí (mapeo con la teoría del día):**
+
+| Ejercicio | Módulo del PDF | Sustituye a | Duración |
+|---|---|---|---|
+| **EJ1** — Ciclo de vida de contenedores | M1 (teoría §1) | §1.3 (redis `mi-cache`) | ~10 min |
+| **EJ2** — Volúmenes y redes | M2 (teoría §2) | §2.5.2 (mysql) y §2.5.3 (nginx+ubuntu) | ~25 min |
+| **EJ3** — ETL CSV→PostgreSQL con Compose | M3 (teoría §3) | §3.3 (WordPress) | ~60–65 min (plato fuerte) |
+| **EJ4** — Dockerizar una API Flask (tarea) | — | — | en casa (~20 min) |
+
+> ⚠️ **Nota:** las carpetas `m1_jupyter/`, `m2_dockerfile/` y `m3_compose/` de esta ruta son los
+> **materiales de las demos de la mañana** (las hace el profesor en vivo). Estos ejercicios son
+> independientes de ellos: los practicas tú desde cero. El EJ3 se trabaja dentro de la carpeta
+> `m3_ejercicio_etl/`.
 
 ---
 
@@ -148,15 +158,118 @@ ejercicio, limpia los contenedores, volúmenes y redes que hayas creado.
 
 - ¿Por qué la cadena de conexión usa `db` y no una dirección IP? ¿Qué pasaría con la IP si
   recrearas el servidor?
-- En la práctica de esta tarde verás este mismo patrón con Docker Compose (ejercicio ETL): los
-  nombres de servicio son DNS.
+- En el EJ3 verás este mismo patrón con Docker Compose: los nombres de servicio son DNS.
 
 ---
 
-## Ejercicio 3 (tarea — lectura crítica en casa) — Dockerizar una API Flask (~20 min)
+## Ejercicio 3 (plato fuerte) — Pipeline ETL con Docker Compose (~60–65 min)
 
-> Este ejercicio **ya no se hace en clase** (decisión 14/12 noche: la tarde es para los ejercicios
-> M1–M2 y el ETL). Se queda como tarea/lectura crítica en casa.
+Trabaja dentro de la carpeta **`m3_ejercicio_etl/`** (crea ahí la estructura del proyecto; no toques
+`solucion/`, es la referencia del profesor).
+
+### Contexto
+
+Vas a construir un pipeline **ETL (Extract, Transform, Load)** con contenedores Docker: mover datos
+de un CSV al mundo de las bases de datos relacionales de forma automatizada. Montarás un stack con
+una base de datos **PostgreSQL** y un script de carga (**Loader**) que procese el dataset del
+Titanic y lo inserte en la base de datos.
+
+### Estructura del proyecto
+
+Tu entorno de trabajo debe tener esta estructura:
+
+```text
+.
+├── docker-compose.yml
+├── db/
+│   └── init.sql
+└── loader/
+    ├── Dockerfile
+    ├── requirements.txt
+    ├── cargar.py
+    └── titanic.csv
+```
+
+**Antes de empezar:** copia el dataset `datos/titanic.csv` (está en la raíz de `ejemplos_python_ds/`)
+a tu carpeta `loader/titanic.csv`. El Dockerfile del loader lo copiará dentro de la imagen (el
+contexto de build no puede salir de la carpeta del servicio).
+
+### Instrucciones paso a paso
+
+#### 1. Preparar la base de datos (`db/init.sql`)
+
+Crea un script SQL que defina una tabla llamada `pasageros` con la siguiente estructura:
+
+- `passenger_id`: INTEGER (Primary Key)
+- `survived`: SMALLINT
+- `pclass`: SMALLINT
+- `sex`: TEXT
+- `age`: REAL
+- `fare`: REAL
+- `embarked`: TEXT
+
+#### 2. El proceso de carga (`loader/cargar.py`)
+
+Crea un script en Python que realice las siguientes acciones:
+
+1. **Extraer**: leer el archivo `titanic.csv` (el que copiaste a `loader/`) usando `pandas`.
+2. **Transformar**: (opcional) puedes limpiar datos o simplemente asegurar los tipos de datos.
+3. **Cargar**: conectarte a PostgreSQL y utilizar el método `execute_values` de `psycopg2.extras`
+   para insertar todos los datos de forma eficiente.
+   *Consejo:* utiliza `TRUNCATE TABLE pasageros;` antes de la carga para asegurar que el proceso sea
+   **idempotente** (que puedas ejecutarlo varias veces sin duplicar datos).
+
+#### 3. Contenerizar el loader (`loader/Dockerfile`)
+
+Crea un `Dockerfile` que:
+
+- Use una imagen base de `python:3.12-slim`.
+- Instale `pandas` y `psycopg2-binary` (desde un `requirements.txt`).
+- Ejecute el script `cargar.py`.
+
+#### 4. Orquestar con `docker-compose.yml`
+
+Define un `docker-compose.yml` que levante:
+
+- Un servicio `db` usando `postgres:14-alpine` (con credenciales vía `.env`, como viste en la demo
+  de la mañana; healthcheck de `pg_isready` y `depends_on: condition: service_healthy` en el loader).
+- Un servicio `loader` que use el `build` de tu carpeta `loader`.
+  - **Importante**: el `loader` debe depender de que la base de datos esté lista (`service_healthy`).
+  - El `loader` **no** necesita exponer puertos.
+
+### Verificación
+
+Una vez configurado, ejecuta:
+
+```bash
+docker compose up -d --build
+```
+
+**Preguntas de control:**
+
+1. Ejecuta `docker compose ps`. El servicio `db` debería estar `Up`. El servicio `loader` debería
+   estar `Exited (0)`. ¿Por qué crees que ocurre esto?
+2. Mira los logs con `docker compose logs loader`. ¿Cuántas filas se cargaron?
+3. Entra en la base de datos para verificar:
+   `docker compose exec db psql -U analyst -d etl_db -c "SELECT COUNT(*) FROM pasageros;"`
+   (asumiendo que configuraste las credenciales) ¿El resultado es 891?
+
+### Retos extra (opcionales)
+
+- **Ciclo de vida**: si ejecutas `docker compose down`, ¿qué pasa con tus datos? ¿Y si usas
+  `docker compose down -v`?
+- **Idempotencia**: ¿qué pasaría si el script de carga no tuviera el `TRUNCATE`?
+- **Re-ejecución**: intenta ejecutar solo el loader con `docker compose run --rm loader`.
+- **Limpieza final**: `docker compose down -v` cuando termines (para no dejar volúmenes ocupados).
+
+*Consulta la carpeta `solucion/` si te quedas atascado.*
+
+---
+
+## Ejercicio 4 (tarea — lectura crítica en casa) — Dockerizar una API Flask (~20 min)
+
+> Este ejercicio **no se hace en clase** (decisión 14/12: la tarde es para los ejercicios M1–M3).
+> Se queda como tarea/lectura crítica en casa.
 
 **Material:** la carpeta `API_flask_docker-main/` (una API REST CRUD de Flask ya dockerizada;
 consulta su `README.md` para el listado de endpoints).

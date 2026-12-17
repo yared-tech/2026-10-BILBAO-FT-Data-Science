@@ -1,5 +1,9 @@
 # Ejercicio: Pipeline ETL con Docker Compose 🐳
 
+> ⚠️ **Fusionado como EJ3 en `../practica/ENUNCIADOS.md`** (documento único de reparto para la
+> tarde). Este fichero queda como referencia dentro de la carpeta del ejercicio; el contenido de
+> ambos es el mismo.
+
 ## Contexto
 En este ejercicio, aprenderás a construir un pipeline **ETL (Extract, Transform, Load)** utilizando contenedores Docker. El objetivo es mover datos de un archivo CSV al mundo de las bases de datos relacionales de forma automatizada.
 
